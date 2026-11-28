@@ -609,8 +609,12 @@ void setup() {
   // 5kg Load Cell (HX711) initialization
   scale.begin(HX711_DT_PIN, HX711_SCK_PIN);
   scale.set_scale(420.0); // Calibration factor for 5kg load cell in grams
+  delay(300);
+  for (int i = 0; i < 10 && !scale.is_ready(); i++) {
+    delay(100);
+  }
   if (scale.is_ready()) {
-    scale.tare();
+    scale.tare(10); // Take 10 samples to ensure zeroed tare on boot
     Serial.println("HX711 5kg Load Sensor initialized and tared to 0g.");
   } else {
     Serial.println("HX711 Load Cell waiting for connection...");

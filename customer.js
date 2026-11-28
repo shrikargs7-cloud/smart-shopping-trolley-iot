@@ -272,14 +272,19 @@ async function pollActiveSessionFeedback() {
             updateLoadSensorVerification(session.actual_weight_grams);
         }
 
-        // Security alert triggered by ESP32 load sensor or lockouts
+        // Security alert triggered by ESP32 or checkout
+        // During normal shopping, do not pop up theft alert banners on the customer UI;
+        // alerts are strictly evaluated and triggered during checking time!
         if (session.security_alert && session.security_alert.alert) {
-            if (!lastSecurityAlertState) {
-                lastSecurityAlertState = true;
-                triggerSecurityAlert(
-                    session.security_alert.title || "Theft Alert: Weight Mismatch",
-                    session.security_alert.message || "Trolley load cell detected an unscanned item!"
-                );
+            // Only show if the alert is marked specifically for checkout or if explicitly triggered
+            if (session.security_alert.checkout_time) {
+                if (!lastSecurityAlertState) {
+                    lastSecurityAlertState = true;
+                    triggerSecurityAlert(
+                        session.security_alert.title || "Theft Alert: Weight Mismatch",
+                        session.security_alert.message || "Trolley load cell detected an unscanned item!"
+                    );
+                }
             }
         } else {
             lastSecurityAlertState = false;
@@ -632,6 +637,7 @@ function triggerSecurityAlert(title, message) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 alert: true,
+                checkout_time: true,
                 title: title,
                 message: message,
                 timestamp: Date.now()
@@ -1841,6 +1847,8 @@ async function init() {
 
     const success = await authenticate();
     if (success) {
+        // Clear any old/stale security alerts from past sessions on startup
+        dismissSecurityBanner();
         loadProducts();
         pollScanHistory();
         syncActiveSessionToFirebase();
