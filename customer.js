@@ -575,8 +575,40 @@ function playBuzzerAudioAlert() {
 }
 
 // Update the 5kg Load Cell Verification UI Card
+let isManualWeightSimulated = false;
+
+function simulateScaleWeight(action) {
+    const expected = getExpectedCartWeight();
+    isManualWeightSimulated = true;
+    const simLabel = $("simWeightLabel");
+
+    if (action === "match") {
+        currentCartActualWeight = expected;
+        if (simLabel) simLabel.textContent = `Matched (${expected}g)`;
+    } else if (action === "mismatch") {
+        currentCartActualWeight = expected + 350;
+        if (simLabel) simLabel.textContent = `Mismatch (${currentCartActualWeight}g)`;
+    } else if (action === "zero") {
+        currentCartActualWeight = 0;
+        if (simLabel) simLabel.textContent = `Zero (0g)`;
+    }
+
+    // Sync simulated weight to Firebase so admin and ESP32 see it too
+    if (idToken) {
+        fetch(`${CONFIG.dbUrl}/active_sessions/TRL-01/actual_weight_grams.json?auth=${idToken}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(currentCartActualWeight)
+        }).catch(() => {});
+    }
+
+    updateLoadSensorVerification(currentCartActualWeight);
+}
+
 function updateLoadSensorVerification(actualWeight) {
-    currentCartActualWeight = Number(actualWeight || 0);
+    if (!isManualWeightSimulated || actualWeight === undefined) {
+        currentCartActualWeight = Number(actualWeight || 0);
+    }
     const expectedWeight = getExpectedCartWeight();
 
     const actualEl = $("cartActualWeight");
@@ -588,36 +620,18 @@ function updateLoadSensorVerification(actualWeight) {
     if (actualEl) actualEl.textContent = `${currentCartActualWeight}g`;
     if (expectedEl) expectedEl.textContent = `${expectedWeight}g expected`;
 
-    const delta = Math.abs(currentCartActualWeight - expectedWeight);
-    const TOLERANCE_GRAMS = 35; // 35g tolerance for packaging variance
-
-    // Visual indicators only during shopping (no screeching alarms until checkout checking time)
-    if (delta > TOLERANCE_GRAMS && (expectedWeight > 0 || currentCartActualWeight > 20)) {
-        if (badge) {
-            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
-            badge.textContent = "VERIFY AT CHECKOUT";
-        }
-        if (bar) {
-            bar.className = "bg-amber-500 h-2 rounded-full transition-all duration-500";
-            bar.style.width = "100%";
-        }
-        if (alertMsg) {
-            alertMsg.className = "text-[11px] mt-2 font-medium text-amber-700 flex items-center gap-1";
-            alertMsg.innerHTML = `<i class="fas fa-scale-balanced"></i><span>Cart weight: ${currentCartActualWeight}g / Expected: ${expectedWeight}g (verified at checkout)</span>`;
-        }
-    } else {
-        if (badge) {
-            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
-            badge.textContent = "MATCHED";
-        }
-        if (bar) {
-            bar.className = "bg-emerald-500 h-2 rounded-full transition-all duration-500";
-            bar.style.width = "100%";
-        }
-        if (alertMsg) {
-            alertMsg.className = "text-[11px] mt-2 font-medium text-emerald-600 flex items-center gap-1";
-            alertMsg.innerHTML = `<i class="fas fa-shield-check"></i><span>Trolley weight matches scanned items list</span>`;
-        }
+    // Purely informative during normal shopping - NO alarms or buzzers while adding items!
+    if (badge) {
+        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700";
+        badge.textContent = "VERIFIED AT CHECKOUT";
+    }
+    if (bar) {
+        bar.className = "bg-blue-500 h-2 rounded-full transition-all duration-500";
+        bar.style.width = expectedWeight > 0 ? `${Math.min(100, Math.round((currentCartActualWeight / expectedWeight) * 100))}%` : "100%";
+    }
+    if (alertMsg) {
+        alertMsg.className = "text-[11px] mt-2 font-medium text-slate-500 flex items-center gap-1";
+        alertMsg.innerHTML = `<i class="fas fa-info-circle text-blue-500"></i><span>Weight checked strictly when pressing Pay & Self-Checkout</span>`;
     }
 }
 
@@ -776,8 +790,20 @@ async function processCheckout() {
         // Show prominent security alert banner and push to Firebase for hardware buzzer
         triggerSecurityAlert(
             "Checkout Blocked: Weight Mismatch Detected",
-            `Trolley load sensor reads ${actualWeight}g, but your scanned items expect ${expectedWeight}g (Difference: ${delta}g). Please remove any unscanned items or scan all items before checkout!`
+            `Trolley load sensor reads ${actualWeight}g, but your scanned items expect ${expectedWeight}g (Difference: ${delta}g). Please place or remove items until weights match before checkout!`
         );
+
+        // Update badge and message to show mismatch
+        const badge = $("weightStatusBadge");
+        const alertMsg = $("weightAlertMsg");
+        if (badge) {
+            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 animate-pulse";
+            badge.textContent = `MISMATCH (-${delta}g)`;
+        }
+        if (alertMsg) {
+            alertMsg.className = "text-[11px] mt-2 font-bold text-rose-600 flex items-center gap-1";
+            alertMsg.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Mismatch detected at checkout! Cart: ${actualWeight}g / Expected: ${expectedWeight}g</span>`;
+        }
 
         // Voice alert
         speakText(getLocalizedText("weight_mismatch"), currentLanguage);
@@ -795,6 +821,16 @@ async function processCheckout() {
 
     // Weight is verified! Dismiss any active security banner
     dismissSecurityBanner();
+    const badge = $("weightStatusBadge");
+    const alertMsg = $("weightAlertMsg");
+    if (badge) {
+        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+        badge.textContent = "VERIFIED MATCH";
+    }
+    if (alertMsg) {
+        alertMsg.className = "text-[11px] mt-2 font-medium text-emerald-600 flex items-center gap-1";
+        alertMsg.innerHTML = `<i class="fas fa-shield-check"></i><span>Weight verified! Processing checkout...</span>`;
+    }
 
     btn.disabled = true;
     btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i>Deducting Stock...`;
