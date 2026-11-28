@@ -53,7 +53,9 @@
 // ==================================================
 
 MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
-LiquidCrystal_I2C lcd(0x27, 16, 2);
+LiquidCrystal_I2C lcd27(0x27, 16, 2);
+LiquidCrystal_I2C lcd3F(0x3F, 16, 2);
+bool isLcd3F = false;
 HX711 scale;
 
 using SSL_CLIENT = WiFiClientSecure;
@@ -126,6 +128,23 @@ void resetSessionState() {
 }
 
 // ==================================================
+// LCD HELPERS
+// ==================================================
+
+void showLCD(const String &line1, const String &line2) {
+  LiquidCrystal_I2C &curLcd = isLcd3F ? lcd3F : lcd27;
+  curLcd.clear();
+  curLcd.setCursor(0, 0);
+  curLcd.print(line1.substring(0, 16));
+  curLcd.setCursor(0, 1);
+  curLcd.print(line2.substring(0, 16));
+}
+
+String formatPrice(double price) {
+  return "Rs." + String(price, 2);
+}
+
+// ==================================================
 // BUZZER & LED ALARM ALERTS
 // ==================================================
 
@@ -160,11 +179,7 @@ void beepError() {
 }
 
 void triggerAlarm(const String &line1, const String &line2) {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print(line1.substring(0, 16));
-  lcd.setCursor(0, 1);
-  lcd.print(line2.substring(0, 16));
+  showLCD(line1, line2);
 
   for (int i = 0; i < 5; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
@@ -174,22 +189,6 @@ void triggerAlarm(const String &line1, const String &line2) {
     digitalWrite(LED_RED_PIN, LOW);
     delay(90);
   }
-}
-
-// ==================================================
-// LCD HELPERS
-// ==================================================
-
-void showLCD(const String &line1, const String &line2) {
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print(line1.substring(0, 16));
-  lcd.setCursor(0, 1);
-  lcd.print(line2.substring(0, 16));
-}
-
-String formatPrice(double price) {
-  return "Rs." + String(price, 2);
 }
 
 // ==================================================
@@ -565,10 +564,29 @@ void setup() {
   digitalWrite(LED_GREEN_PIN, LOW);
   digitalWrite(LED_RED_PIN, LOW);
 
-  // LCD initialization
+  // LCD initialization & I2C Address Auto-Detection (0x27 or 0x3F)
   Wire.begin(LCD_SDA, LCD_SCL);
-  lcd.init();
-  lcd.backlight();
+  Wire.beginTransmission(0x27);
+  if (Wire.endTransmission() != 0) {
+    Wire.beginTransmission(0x3F);
+    if (Wire.endTransmission() == 0) {
+      isLcd3F = true;
+      Serial.println("I2C LCD automatically detected at address 0x3F");
+    } else {
+      Serial.println("Warning: LCD not responding at 0x27 or 0x3F. Check SDA(21)/SCL(22) wiring and 5V power.");
+    }
+  } else {
+    Serial.println("I2C LCD automatically detected at address 0x27");
+  }
+
+  if (isLcd3F) {
+    lcd3F.init();
+    lcd3F.backlight();
+  } else {
+    lcd27.init();
+    lcd27.backlight();
+  }
+
   showLCD("Smart Trolley", "Starting...");
 
   // 5kg Load Cell (HX711) initialization
