@@ -33,6 +33,10 @@
 #define RFID_RST_PIN    4
 #define BUZZER_PIN      13
 
+// LED Indicator Pins
+#define LED_GREEN_PIN   2    // Scan Success / Normal (Onboard / Green LED)
+#define LED_RED_PIN     14   // Security Alert / Error / Lockout (Red LED)
+
 #define SPI_SCK         18
 #define SPI_MISO        19
 #define SPI_MOSI        23
@@ -122,20 +126,24 @@ void resetSessionState() {
 }
 
 // ==================================================
-// BUZZER & ALARM ALERTS
+// BUZZER & LED ALARM ALERTS
 // ==================================================
 
 void beepSuccess() {
   digitalWrite(BUZZER_PIN, HIGH);
+  digitalWrite(LED_GREEN_PIN, HIGH);
   delay(120);
   digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LED_GREEN_PIN, LOW);
 }
 
 void beepWarning() {
   for (int i = 0; i < 2; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, HIGH);
     delay(180);
     digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
     delay(100);
   }
 }
@@ -143,8 +151,10 @@ void beepWarning() {
 void beepError() {
   for (int i = 0; i < 3; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, HIGH);
     delay(100);
     digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
     delay(100);
   }
 }
@@ -158,8 +168,10 @@ void triggerAlarm(const String &line1, const String &line2) {
 
   for (int i = 0; i < 5; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, HIGH);
     delay(140);
     digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
     delay(90);
   }
 }
@@ -543,7 +555,11 @@ void setup() {
   Serial.begin(115200);
 
   pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(LED_GREEN_PIN, OUTPUT);
+  pinMode(LED_RED_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LED_GREEN_PIN, LOW);
+  digitalWrite(LED_RED_PIN, LOW);
 
   // LCD initialization
   Wire.begin(LCD_SDA, LCD_SCL);
