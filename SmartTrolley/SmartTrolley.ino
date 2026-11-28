@@ -44,9 +44,9 @@
 #define LCD_SDA         21
 #define LCD_SCL         22
 
-// 5kg Load Cell (HX711) Pins
-#define HX711_DT_PIN    16
-#define HX711_SCK_PIN   17
+// 5kg Load Cell (HX711) Pins (D26 & D27 on 30-pin ESP32, or RX2/TX2)
+#define HX711_DT_PIN    26   // Change to 16 if using GPIO 16 (RX2)
+#define HX711_SCK_PIN   27   // Change to 17 if using GPIO 17 (TX2)
 
 // ==================================================
 // OBJECTS
@@ -621,16 +621,14 @@ void setup() {
 
   byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
   if (version == 0x00 || version == 0xFF) {
-    showLCD("RFID Error", "Check Wiring");
-    Serial.println("RC522 communication error.");
+    showLCD("RFID Warning", "Check Wiring");
+    Serial.println("RC522 communication warning: Version 0x00/0xFF. Check 3.3V, GND, D5, D18, D19, D23, D4.");
     beepError();
-    while (true) {
-      delay(100);
-    }
+    delay(1500);
+  } else {
+    Serial.print("RFID version: 0x");
+    Serial.println(version, HEX);
   }
-
-  Serial.print("RFID version: 0x");
-  Serial.println(version, HEX);
 
   // Wi-Fi Connection
   showLCD("Connecting WiFi", "");
