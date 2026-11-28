@@ -331,12 +331,17 @@ void productLookupCallback(AsyncResult &result) {
   );
 
   // Sync updated expected weight and scanned count to active trolley session
-  String sessionUpdate = "{\"items_count\":" + String(scannedUIDCount) +
-                         ",\"expected_weight_grams\":" + String(expectedCartWeight, 1) + "}";
-  Database.patch<object_t>(
+  Database.set<object_t>(
     aClient,
-    "/active_sessions/TRL-01",
-    object_t(sessionUpdate),
+    "/active_sessions/TRL-01/items_count",
+    object_t(String(scannedUIDCount)),
+    nullptr,
+    "sessionCountUpdate"
+  );
+  Database.set<object_t>(
+    aClient,
+    "/active_sessions/TRL-01/expected_weight_grams",
+    object_t(String(expectedCartWeight, 1)),
     nullptr,
     "sessionWeightUpdate"
   );
@@ -432,13 +437,12 @@ void updateAndPublishWeight() {
     }
 
     // Publish live load cell weight to Firebase
-    String weightJson = "{\"actual_weight_grams\":" + String(actualCartWeight, 1) + "}";
-    Database.patch<object_t>(
+    Database.set<object_t>(
       aClient,
-      "/active_sessions/TRL-01",
-      object_t(weightJson),
+      "/active_sessions/TRL-01/actual_weight_grams",
+      object_t(String(actualCartWeight, 1)),
       nullptr,
-      "weightPatch"
+      "weightSet"
     );
   }
 }
