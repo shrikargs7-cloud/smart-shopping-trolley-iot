@@ -283,7 +283,20 @@ void productLookupCallback(AsyncResult &result) {
   double price = doc["price"] | 0.0;
   int stock = doc["stock_quantity"] | doc["stock"] | 0;
   String expiry = doc["expiry_date"] | "Not set";
-  float weightGrams = doc["weight_grams"] | 250.0;
+  float weightGrams = 250.0;
+  if (doc.containsKey("weight_grams")) {
+    weightGrams = doc["weight_grams"].as<float>();
+  } else {
+    // Tag tapped has no weight assigned yet: assign default weight to DB!
+    Serial.println("No weight_grams in DB. Auto-assigning default 250.0g...");
+    Database.set<object_t>(
+      aClient,
+      "/products/" + pendingUID + "/weight_grams",
+      object_t(String("250.0")),
+      nullptr,
+      "assignWeight"
+    );
+  }
 
   Serial.println("Product found.");
   Serial.println("Name: " + name);
@@ -377,6 +390,23 @@ void sessionStatusCallback(AsyncResult &result) {
       beepSuccess();
     }
 
+    // Check for Security Alert triggered by Webpage (e.g., at checkout checking time)
+    if (doc.containsKey("security_alert")) {
+      bool alert = doc["security_alert"]["alert"] | false;
+      if (alert) {
+        if (!securityAlarmActive) {
+          securityAlarmActive = true;
+          String alertTitle = doc["security_alert"]["title"] | "CHECKOUT ALERT";
+          String alertMsg = doc["security_alert"]["message"] | "WEIGHT MISMATCH";
+          Serial.println("Webpage Checkout Security Alert Received: " + alertTitle);
+          triggerAlarm("CHECKOUT ALERT", "WEIGHT MISMATCH");
+        }
+      } else {
+        securityAlarmActive = false;
+        digitalWrite(LED_RED_PIN, LOW);
+      }
+    }
+
     if (status == "PAID" || paid) {
       if (!isSessionPaid) {
         isSessionPaid = true;
@@ -417,25 +447,12 @@ void updateAndPublishWeight() {
     actualCartWeight = reading;
   }
 
+  // Publish live load cell weight to Firebase every 2 seconds
+  // Note: Weight mismatch error and buzzer alarms are evaluated strictly on the webpage
+  // during checking time (at checkout) to prevent false alarms while browsing!
   if (millis() - lastWeightPublish > 2000) {
     lastWeightPublish = millis();
 
-    // Verify weight match with 35g tolerance
-    float weightDiff = abs(actualCartWeight - expectedCartWeight);
-    if (weightDiff > 35.0 && (expectedCartWeight > 0 || actualCartWeight > 25.0)) {
-      if (!securityAlarmActive) {
-        securityAlarmActive = true;
-        Serial.printf("THEFT ALERT: Weight mismatch! Actual=%.1fg Expected=%.1fg Diff=%.1fg\n",
-                      actualCartWeight, expectedCartWeight, weightDiff);
-        triggerAlarm("WEIGHT MISMATCH", "Diff: " + String((int)weightDiff) + "g");
-        reportSecurityAlert("Theft Alert: Weight Mismatch",
-          "Cart weight " + String((int)actualCartWeight) + "g deviates from scanned " + String((int)expectedCartWeight) + "g");
-      }
-    } else {
-      securityAlarmActive = false;
-    }
-
-    // Publish live load cell weight to Firebase
     Database.set<object_t>(
       aClient,
       "/active_sessions/TRL-01/actual_weight_grams",

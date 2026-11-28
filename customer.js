@@ -546,6 +546,29 @@ function getExpectedCartWeight() {
     }, 0);
 }
 
+// Webpage Browser Audio Buzzer Alarm (sounds loud security alert beeps on mismatch at checkout)
+function playBuzzerAudioAlert() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        // 4 loud, harsh security alarm buzzer pulses
+        for (let i = 0; i < 4; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(850, now + i * 0.22);
+            gain.gain.setValueAtTime(0.35, now + i * 0.22);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.22 + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.22);
+            osc.stop(now + i * 0.22 + 0.18);
+        }
+    } catch (_) {}
+}
+
 // Update the 5kg Load Cell Verification UI Card
 function updateLoadSensorVerification(actualWeight) {
     currentCartActualWeight = Number(actualWeight || 0);
@@ -563,24 +586,20 @@ function updateLoadSensorVerification(actualWeight) {
     const delta = Math.abs(currentCartActualWeight - expectedWeight);
     const TOLERANCE_GRAMS = 35; // 35g tolerance for packaging variance
 
-    // Weight mismatch threshold (> 35g difference)
+    // Visual indicators only during shopping (no screeching alarms until checkout checking time)
     if (delta > TOLERANCE_GRAMS && (expectedWeight > 0 || currentCartActualWeight > 20)) {
         if (badge) {
-            badge.className = "text-[10px] font-black px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 animate-pulse";
-            badge.textContent = "MISMATCH / THEFT ALERT";
+            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
+            badge.textContent = "VERIFY AT CHECKOUT";
         }
         if (bar) {
-            bar.className = "bg-rose-500 h-2 rounded-full transition-all duration-500 animate-pulse";
+            bar.className = "bg-amber-500 h-2 rounded-full transition-all duration-500";
             bar.style.width = "100%";
         }
         if (alertMsg) {
-            alertMsg.className = "text-[11px] mt-2 font-bold text-rose-600 flex items-center gap-1";
-            alertMsg.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Unscanned item or weight difference: ${delta}g</span>`;
+            alertMsg.className = "text-[11px] mt-2 font-medium text-amber-700 flex items-center gap-1";
+            alertMsg.innerHTML = `<i class="fas fa-scale-balanced"></i><span>Cart weight: ${currentCartActualWeight}g / Expected: ${expectedWeight}g (verified at checkout)</span>`;
         }
-        triggerSecurityAlert(
-            "Security Alert: Weight Mismatch Detected",
-            `Cart sensor weight (${currentCartActualWeight}g) does not tally with your scanned items (${expectedWeight}g). Difference: ${delta}g.`
-        );
     } else {
         if (badge) {
             badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
@@ -729,13 +748,48 @@ function renderCart() {
 }
 
 // -------------------------------------------------------------------------
-// 6. Checkout & Stock Deduction
+// 6. Checkout & Stock Deduction (Verifies Weight at Checking Time)
 // -------------------------------------------------------------------------
 async function processCheckout() {
     const items = Object.values(cart);
     if (!items.length) return;
 
     const btn = $("payCheckoutBtn");
+
+    // 1. Weight Verification at Checking Time!
+    const expectedWeight = getExpectedCartWeight();
+    const actualWeight = currentCartActualWeight;
+    const delta = Math.abs(actualWeight - expectedWeight);
+    const TOLERANCE_GRAMS = 35; // 35g tolerance for packaging variance
+
+    // If load cell weight doesn't match the scanned cart list:
+    if (delta > TOLERANCE_GRAMS && (expectedWeight > 0 || actualWeight > 20)) {
+        // Sound buzzer audio alarm on webpage!
+        playBuzzerAudioAlert();
+
+        // Show prominent security alert banner and push to Firebase for hardware buzzer
+        triggerSecurityAlert(
+            "Checkout Blocked: Weight Mismatch Detected",
+            `Trolley load sensor reads ${actualWeight}g, but your scanned items expect ${expectedWeight}g (Difference: ${delta}g). Please remove any unscanned items or scan all items before checkout!`
+        );
+
+        // Voice alert
+        speakText(getLocalizedText("weight_mismatch"), currentLanguage);
+
+        // Reset button and halt checkout
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-triangle-exclamation mr-1.5 text-amber-300"></i>Weight Mismatch - Recheck Items`;
+            setTimeout(() => {
+                btn.innerHTML = `<i class="fas fa-lock text-sm mr-2"></i>Pay & Self-Checkout`;
+            }, 3500);
+        }
+        return; // Block checkout!
+    }
+
+    // Weight is verified! Dismiss any active security banner
+    dismissSecurityBanner();
+
     btn.disabled = true;
     btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i>Deducting Stock...`;
 
