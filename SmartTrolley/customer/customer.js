@@ -382,8 +382,23 @@ function addItemToCart(rawUid, fallbackName, fallbackPrice) {
     const stock = Number(product?.stock_quantity ?? product?.stock ?? 99);
     const weight = Number(product?.weight_grams ?? product?.weight ?? 250);
 
+    // Ticket Booking Lock Verification:
+    // Check if another shopper has currently held this item from their mobile
+    const existingLock = allItemLocks[uid];
+    if (existingLock && existingLock.locked_by !== currentUserId && existingLock.expires_at > Date.now()) {
+        const holderName = existingLock.user_name || existingLock.locked_by;
+        console.warn(`Tag ${uid} is currently held by ${holderName}`);
+        triggerSecurityAlert(
+            "Item Locked by Another Shopper",
+            `"${name}" (${uid}) is currently reserved by ${holderName} via mobile pre-booking. Please choose another item from the aisle!`
+        );
+        speakText(`Scan blocked. This item is currently reserved by ${holderName}.`, currentLanguage);
+        playBuzzerAudioAlert();
+        return;
+    }
+
     // Single-Scan Rule: One physical ID tag should only scan ONCE per customer cart
-    if (cart[uid]) {
+    if (cart[uid] && !cart[uid].isReserved) {
         console.warn(`Tag ${uid} already scanned in this cart session.`);
         triggerSecurityAlert(
             "Item Already Scanned",
@@ -393,17 +408,42 @@ function addItemToCart(rawUid, fallbackName, fallbackPrice) {
         return;
     }
 
-    // New unique item added to cart
+    // If item was previously reserved by this customer, confirm the physical scan!
+    const wasReserved = cart[uid]?.isReserved;
+
+    // Confirm item in cart (Permanent Hold)
     cart[uid] = {
         uid,
         name,
         price,
         quantity: 1,
         maxStock: stock,
-        weight_grams: weight
+        weight_grams: weight,
+        isReserved: false // Fully scanned and confirmed!
     };
 
-    speakText(getLocalizedText("added_to_cart", { name }), currentLanguage);
+    // Lock item in Firebase to this user so nobody else can scan it
+    if (idToken) {
+        fetch(`${CONFIG.dbUrl}/item_locks/${uid}.json?auth=${idToken}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                uid: uid,
+                product_name: name,
+                price: price,
+                locked_by: currentUserId,
+                user_name: VALID_CUSTOMER_ACCOUNTS[currentUserId]?.name || currentUserId,
+                status: "SCANNED_CONFIRMED",
+                expires_at: Date.now() + (30 * 60 * 1000)
+            })
+        }).catch(() => {});
+    }
+
+    if (wasReserved) {
+        speakText(`Reserved item ${name} confirmed and added to your trolley cart!`, currentLanguage);
+    } else {
+        speakText(getLocalizedText("added_to_cart", { name }), currentLanguage);
+    }
     renderCart();
     syncActiveSessionToFirebase();
 }
@@ -680,13 +720,234 @@ function dismissSecurityBanner() {
     }
 }
 
-// Valid Customer Credentials Database
-const VALID_CUSTOMER_ACCOUNTS = {
-    "USER-101": { pin: "101", name: "Rahul Sharma", role: "customer" },
-    "USER-102": { pin: "102", name: "Priya Patel", role: "customer" },
-    "USER-103": { pin: "103", name: "Amit Kumar", role: "customer" },
-    "DEMO":     { pin: "1234", name: "Demo Shopper", role: "customer" }
-};
+let allItemLocks = {}; // Holds live lock records from Firebase: { [uid]: { locked_by, user_name, expires_at, status } }
+const LOCK_HOLD_DURATION_MS = 15 * 60 * 1000; // 15-Minute Seat Hold Lease
+
+// Tab Switcher between My Cart and Aisle Pre-Reserve
+function switchCustomerTab(tab) {
+    const cartBtn = $("tabCartBtn");
+    const catalogBtn = $("tabCatalogBtn");
+    const cartView = $("viewCartContent");
+    const catalogView = $("viewCatalogContent");
+
+    if (tab === "cart") {
+        if (cartBtn) {
+            cartBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-blue-700 shadow-sm border border-slate-200 flex items-center space-x-1.5 transition";
+        }
+        if (catalogBtn) {
+            catalogBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent flex items-center space-x-1.5 transition";
+        }
+        if (cartView) cartView.classList.remove("hidden");
+        if (catalogView) catalogView.classList.add("hidden");
+    } else {
+        if (catalogBtn) {
+            catalogBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-amber-800 shadow-sm border border-slate-200 flex items-center space-x-1.5 transition";
+        }
+        if (cartBtn) {
+            cartBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent flex items-center space-x-1.5 transition";
+        }
+        if (catalogView) catalogView.classList.remove("hidden");
+        if (cartView) cartView.classList.add("hidden");
+        renderAisleCatalog();
+    }
+}
+window.switchCustomerTab = switchCustomerTab;
+
+// -------------------------------------------------------------------------
+// Ticket Booking Algorithm: Pre-Reserve / Hold Item from Mobile
+// -------------------------------------------------------------------------
+async function holdItemReservation(uid) {
+    if (!isAuthenticatedUser) {
+        openUserModal(true);
+        speakText("Please login before reserving items.", currentLanguage);
+        return;
+    }
+
+    const product = allProducts[uid];
+    if (!product) return;
+
+    // Check if currently locked by someone else
+    const existingLock = allItemLocks[uid];
+    if (existingLock && existingLock.locked_by !== currentUserId && existingLock.expires_at > Date.now()) {
+        alert(`This item is already held by ${existingLock.user_name || existingLock.locked_by}. Please choose another item!`);
+        return;
+    }
+
+    const expiresAt = Date.now() + LOCK_HOLD_DURATION_MS;
+    const lockPayload = {
+        uid: uid,
+        product_name: product.name,
+        price: product.price,
+        weight_grams: product.weight_grams || 250,
+        locked_by: currentUserId,
+        user_name: VALID_CUSTOMER_ACCOUNTS[currentUserId]?.name || currentUserId,
+        status: "HELD_PENDING_SCAN",
+        expires_at: expiresAt,
+        created_at: Date.now()
+    };
+
+    try {
+        if (idToken) {
+            await fetch(`${CONFIG.dbUrl}/item_locks/${uid}.json?auth=${idToken}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(lockPayload)
+            });
+        }
+        allItemLocks[uid] = lockPayload;
+
+        // Add to cart as a reserved item (pending physical RFID scan & scale placement)
+        cart[uid] = {
+            uid,
+            name: product.name,
+            price: Number(product.price || 0),
+            quantity: 1,
+            maxStock: Number(product.stock_quantity || product.stock || 1),
+            weight_grams: Number(product.weight_grams || 250),
+            isReserved: true,
+            expiresAt: expiresAt
+        };
+
+        renderCart();
+        renderAisleCatalog();
+        syncActiveSessionToFirebase();
+        switchCustomerTab("cart");
+
+        speakText(`${product.name} is reserved for your cart. You have 15 minutes to scan the card at the trolley.`, currentLanguage);
+    } catch (err) {
+        console.error("Hold reservation error:", err);
+    }
+}
+window.holdItemReservation = holdItemReservation;
+
+// Release / Cancel a Held Item Reservation
+async function releaseItemReservation(uid) {
+    delete cart[uid];
+    delete allItemLocks[uid];
+
+    if (idToken) {
+        fetch(`${CONFIG.dbUrl}/item_locks/${uid}.json?auth=${idToken}`, {
+            method: "DELETE"
+        }).catch(() => {});
+    }
+
+    renderCart();
+    renderAisleCatalog();
+    syncActiveSessionToFirebase();
+}
+window.releaseItemReservation = releaseItemReservation;
+
+// Poll Item Locks from Firebase
+async function pollItemLocks() {
+    if (!idToken) return;
+    try {
+        const res = await fetch(`${CONFIG.dbUrl}/item_locks.json?auth=${idToken}`);
+        const data = await res.json();
+        allItemLocks = data && typeof data === "object" ? data : {};
+
+        // Auto-clean expired holds
+        const now = Date.now();
+        let changed = false;
+        for (const [uid, lock] of Object.entries(allItemLocks)) {
+            if (lock && lock.expires_at && lock.expires_at < now) {
+                // Hold expired!
+                if (cart[uid] && cart[uid].isReserved) {
+                    delete cart[uid];
+                    changed = true;
+                }
+                fetch(`${CONFIG.dbUrl}/item_locks/${uid}.json?auth=${idToken}`, { method: "DELETE" }).catch(() => {});
+                delete allItemLocks[uid];
+            }
+        }
+        if (changed) {
+            renderCart();
+        }
+        updateReservedBadgeCount();
+    } catch (_) {}
+}
+
+function updateReservedBadgeCount() {
+    const badge = $("reservedBadgeCount");
+    const myHeldCount = Object.values(cart).filter(i => i.isReserved).length;
+    if (badge) {
+        if (myHeldCount > 0) {
+            badge.classList.remove("hidden");
+            badge.textContent = `${myHeldCount} held`;
+        } else {
+            badge.classList.add("hidden");
+        }
+    }
+}
+
+// Render the Store Aisle Catalog with Reservation (Ticket Booking) state
+function renderAisleCatalog() {
+    const grid = $("catalogGrid");
+    if (!grid) return;
+
+    const products = Object.entries(allProducts);
+    if (!products.length) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-8 text-slate-400 text-xs">Loading store catalog...</div>`;
+        return;
+    }
+
+    const now = Date.now();
+
+    grid.innerHTML = products.map(([uid, p]) => {
+        const lock = allItemLocks[uid];
+        const isLockedByMe = lock && lock.locked_by === currentUserId && lock.expires_at > now;
+        const isLockedByOther = lock && lock.locked_by !== currentUserId && lock.expires_at > now;
+        const inCartVerified = cart[uid] && !cart[uid].isReserved;
+
+        let statusBadge = "";
+        let actionBtn = "";
+
+        if (inCartVerified) {
+            statusBadge = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-check mr-1"></i>In Your Trolley</span>`;
+            actionBtn = `<span class="text-xs text-emerald-700 font-bold flex items-center justify-center py-2"><i class="fas fa-circle-check mr-1.5"></i>Confirmed in Cart</span>`;
+        } else if (isLockedByMe) {
+            const minsLeft = Math.max(1, Math.ceil((lock.expires_at - now) / 60000));
+            statusBadge = `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse"><i class="fas fa-hourglass-half mr-1"></i>Held by You (${minsLeft}m left)</span>`;
+            actionBtn = `
+                <div class="flex items-center gap-2">
+                    <button onclick="switchCustomerTab('cart')" class="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition">
+                        Scan at Trolley
+                    </button>
+                    <button onclick="releaseItemReservation('${uid}')" class="px-2.5 py-1.5 text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-semibold">
+                        Cancel
+                    </button>
+                </div>
+            `;
+        } else if (isLockedByOther) {
+            statusBadge = `<span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-lock mr-1"></i>Reserved by ${lock.user_name || 'Customer'}</span>`;
+            actionBtn = `<button disabled class="w-full py-1.5 bg-slate-100 text-slate-400 rounded-lg text-xs font-bold cursor-not-allowed">Item Locked by Another Shopper</button>`;
+        } else {
+            statusBadge = `<span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-tag mr-1"></i>Available in Aisle</span>`;
+            actionBtn = `
+                <button onclick="holdItemReservation('${uid}')" class="w-full py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center space-x-1.5">
+                    <i class="fas fa-ticket text-xs"></i>
+                    <span>Hold Item (15-Min Lock)</span>
+                </button>
+            `;
+        }
+
+        return `
+            <div class="bg-white border ${isLockedByMe ? 'border-amber-300 ring-2 ring-amber-100' : isLockedByOther ? 'border-slate-200 opacity-60' : 'border-slate-200'} rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+                <div>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <span class="text-xl">📦</span>
+                        ${statusBadge}
+                    </div>
+                    <h4 class="font-bold text-slate-900 text-sm mb-1">${escapeHTML(p.name)}</h4>
+                    <p class="text-xs text-slate-500 mb-2 font-mono">UID: <span class="bg-slate-100 px-1 py-0.5 rounded text-[10px] text-slate-700">${uid}</span> &bull; ${p.weight_grams || 250}g</p>
+                    <div class="text-base font-extrabold text-blue-700 mb-3">₹${Number(p.price || 0).toFixed(2)}</div>
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                    ${actionBtn}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
 
 let isAuthenticatedUser = false;
 
@@ -770,17 +1031,22 @@ function renderCart() {
     if (emptyView) emptyView.classList.add("hidden");
     if (listView) {
         listView.classList.remove("hidden");
-        listView.innerHTML = items.map(item => `
-            <div class="slide-in bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        listView.innerHTML = items.map(item => {
+            const isHeld = !!item.isReserved;
+            return `
+            <div class="slide-in ${isHeld ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200' : 'bg-slate-50 border-slate-200'} border rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center space-x-3 flex-1 min-w-0">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-lg sm:text-xl shrink-0">
-                        🏷️
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl ${isHeld ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-600'} flex items-center justify-center text-lg sm:text-xl shrink-0">
+                        ${isHeld ? '⏳' : '🏷️'}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHTML(item.name)}</h4>
+                        <div class="flex items-center gap-2">
+                            <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHTML(item.name)}</h4>
+                            ${isHeld ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-800 animate-pulse">RESERVED (TAP CARD)</span>' : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">SCANNED</span>'}
+                        </div>
                         <p class="text-xs text-slate-400 font-mono mt-0.5">
                             <span class="bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded text-[11px]">${item.uid}</span>
-                            &bull; ₹${item.price.toFixed(2)} each
+                            &bull; ₹${item.price.toFixed(2)} each &bull; ${item.weight_grams}g
                         </p>
                     </div>
                 </div>
@@ -794,11 +1060,11 @@ function renderCart() {
 
                     <div class="text-right sm:w-24">
                         <div class="font-extrabold text-slate-900 text-base">₹${(item.price * item.quantity).toFixed(2)}</div>
-                        <button onclick="removeItem('${item.uid}')" class="text-[11px] text-rose-500 hover:text-rose-700 hover:underline">Remove</button>
+                        <button onclick="${isHeld ? `releaseItemReservation('${item.uid}')` : `removeItem('${item.uid}')`}" class="text-[11px] text-rose-500 hover:text-rose-700 hover:underline">${isHeld ? 'Cancel Hold' : 'Remove'}</button>
                     </div>
                 </div>
             </div>
-        `).join("");
+        `}).join("");
     }
 }
 
@@ -813,6 +1079,14 @@ async function processCheckout() {
 
     const items = Object.values(cart);
     if (!items.length) return;
+
+    // Check if any items are still in "RESERVED" hold state (not physically scanned at trolley yet)
+    const unconfirmedHolds = items.filter(i => i.isReserved);
+    if (unconfirmedHolds.length > 0) {
+        alert(`You have ${unconfirmedHolds.length} pre-reserved item(s) that haven't been scanned at the trolley yet (${unconfirmedHolds.map(i => i.name).join(', ')}). Please physically scan them or cancel the hold before paying!`);
+        speakText("Please scan your reserved items at the trolley before checkout.", currentLanguage);
+        return;
+    }
 
     const btn = $("payCheckoutBtn");
 
@@ -948,10 +1222,19 @@ async function processCheckout() {
         $("receiptAmount").textContent = `₹${subtotal.toFixed(2)}`;
         $("receiptModal").showModal();
 
+        // Release item locks upon successful checkout
+        for (const item of items) {
+            fetch(`${CONFIG.dbUrl}/item_locks/${item.uid}.json?auth=${idToken}`, {
+                method: "DELETE"
+            }).catch(() => {});
+            delete allItemLocks[item.uid];
+        }
+
         speakText(getLocalizedText("checkout_success"), currentLanguage);
 
         cart = {};
         renderCart();
+        renderAisleCatalog();
         loadProducts();
 
     } catch (err) {
@@ -1957,10 +2240,12 @@ async function init() {
         dismissSecurityBanner();
         loadProducts();
         pollScanHistory();
+        pollItemLocks();
         syncActiveSessionToFirebase();
 
         setInterval(loadProducts, 15000);
         setInterval(pollScanHistory, 800);
+        setInterval(pollItemLocks, 1200);
         setInterval(pollActiveSessionFeedback, 1000);
     }
 }
