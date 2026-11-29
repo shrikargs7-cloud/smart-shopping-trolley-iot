@@ -1390,34 +1390,33 @@ function findBestAlexaVoice() {
         loadVoices();
     }
 
-    // Alexa / Modern Assistant voices ranked by naturalness and speed:
-    const alexaStyleVoices = [
-        "Samantha",                         // macOS/iOS - iconic, natural, smooth assistant
-        "Ava",                              // macOS neural - hyper-realistic Alexa-like assistant
-        "Google US English",                // Chrome/Android - standard fluent, crisp assistant
-        "Microsoft Jenny Online (Natural)", // Edge/Windows - modern neural Alexa-like voice
-        "Microsoft Aria Online (Natural)",  // Edge/Windows - conversational assistant
-        "Siri",                             // Apple Siri voice
-        "Zoe",                              // macOS natural voice
-        "Allison",                          // macOS natural voice
-        "Google UK English Female",         // Chrome natural
-        "Karen"                             // macOS clean assistant
+    // Ranked voices prioritizing the exact natural UK/Deep voice from the demo video:
+    const primaryTargetVoices = [
+        "Daniel",                           // macOS/iOS UK English - exact natural British narrator voice from the demo video
+        "Daniel (English (UK))",
+        "Google UK English Male",           // Chrome UK English male
+        "Microsoft George Online (Natural)", // Edge UK Natural
+        "Microsoft Ryan Online (Natural)",
+        "Oliver",                           // UK Natural
+        "Arthur",
+        "Samantha",                         // macOS/iOS clean assistant
+        "Google US English",
+        "Microsoft Jenny Online (Natural)"
     ];
 
-    for (const name of alexaStyleVoices) {
+    for (const name of primaryTargetVoices) {
         const found = availableVoices.find(v => 
             v.name.toLowerCase().includes(name.toLowerCase()) && !isBlacklistedVoice(v.name)
         );
         if (found) return found;
     }
 
-    // Next, look for any female/natural English voice that is not blacklisted
-    const femaleVoice = availableVoices.find(v => 
-        (v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("natural") || v.name.toLowerCase().includes("siri")) && 
-        v.lang.startsWith("en") && 
+    // Next, look for UK English voice or male natural voice
+    const ukVoice = availableVoices.find(v => 
+        (v.lang.toLowerCase() === "en-gb" || v.lang.toLowerCase().startsWith("en_gb")) && 
         !isBlacklistedVoice(v.name)
     );
-    if (femaleVoice) return femaleVoice;
+    if (ukVoice) return ukVoice;
 
     // Filter out blacklisted robotic voices
     return availableVoices.find(v => v.lang.startsWith("en") && !isBlacklistedVoice(v.name)) || null;
@@ -1430,21 +1429,25 @@ function findBestVoiceForLanguage(langCode) {
     const target = (langCode || currentLanguage || "en-IN").toLowerCase();
     const prefix = target.split("-")[0];
 
-    // Priority 1: Exact language match (e.g., "hi-in", "kn-in", "te-in", "ta-in")
+    // Priority 1: If English, use the UK Narrator voice from the demo video
+    if (prefix === "en") {
+        return findBestAlexaVoice();
+    }
+
+    // Priority 2: Exact language match (e.g., "hi-in", "kn-in", "te-in", "ta-in")
     let voice = availableVoices.find(v => v.lang.toLowerCase() === target && !isBlacklistedVoice(v.name));
     if (voice) return voice;
 
-    // Priority 2: Prefix match (e.g., starts with "hi", "kn", "te", "ta")
+    // Priority 3: Prefix match (e.g., starts with "hi", "kn", "te", "ta")
     voice = availableVoices.find(v => v.lang.toLowerCase().startsWith(prefix) && !isBlacklistedVoice(v.name));
     if (voice) return voice;
 
-    // Priority 3: Name match (e.g. voice name contains "Hindi", "Kannada", etc.)
+    // Priority 4: Name match (e.g. voice name contains "Hindi", "Kannada", etc.)
     const nameMap = {
         "hi": ["hindi", "leka", "kalpana", "hemant"],
         "kn": ["kannada", "sapna"],
         "te": ["telugu", "chitra", "mohan"],
-        "ta": ["tamil", "valluvar"],
-        "en": ["samantha", "ava", "google us english", "jenny", "aria", "siri", "karen"]
+        "ta": ["tamil", "valluvar"]
     };
     if (nameMap[prefix]) {
         for (const token of nameMap[prefix]) {
@@ -1453,13 +1456,8 @@ function findBestVoiceForLanguage(langCode) {
         }
     }
 
-    // For English, use top Alexa/Siri style voice
-    if (prefix === "en") {
-        return findBestAlexaVoice();
-    }
-
-    // Default fallback (ensure not blacklisted)
-    return availableVoices.find(v => v.lang.startsWith("en") && !isBlacklistedVoice(v.name)) || null;
+    // Default fallback
+    return findBestAlexaVoice();
 }
 
 function speakText(text, explicitLang) {
@@ -1484,13 +1482,13 @@ function speakText(text, explicitLang) {
             utterance.lang = voice.lang;
         }
 
-        // Alexa-Style Natural Conversational Speed & Tone:
-        if (lang.startsWith("en")) {
-            utterance.pitch = 1.0;   // Neutral, authentic human timbre (no artificial pitch strain)
-            utterance.rate = 1.15;   // Brisk, confident Alexa conversational pace (never slow-motion)
+        // Natural British Narrator Tone & Pace (matches video narration):
+        if (lang.startsWith("en") || (voice && voice.lang && voice.lang.startsWith("en"))) {
+            utterance.pitch = 0.98;  // Clear, composed, authoritative tone
+            utterance.rate = 1.05;   // Articulate, measured pace matching professional demo narration
         } else {
             utterance.pitch = 1.0;   // Neutral regional human pitch
-            utterance.rate = 1.10;   // Fluent, natural regional speaking pace
+            utterance.rate = 1.05;   // Fluent, natural regional speaking pace
         }
         utterance.volume = 1.0;
 
