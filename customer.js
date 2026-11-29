@@ -355,6 +355,14 @@ async function pollScanHistory() {
 // 4. Cart Management Logic
 // -------------------------------------------------------------------------
 function addItemToCart(rawUid, fallbackName, fallbackPrice) {
+    // Authentication Check: User must be logged in before adding items to their cart!
+    if (!isAuthenticatedUser) {
+        console.warn("Unauthenticated scan ignored. Please log in first.");
+        openUserModal(true);
+        speakText("Please login with your customer ID and PIN before adding items to your cart.", currentLanguage);
+        return;
+    }
+
     const uid = String(rawUid || "").replace(/[\s:-]/g, "").toUpperCase();
     if (!uid) return;
 
@@ -672,30 +680,57 @@ function dismissSecurityBanner() {
     }
 }
 
+// Valid Customer Credentials Database
+const VALID_CUSTOMER_ACCOUNTS = {
+    "USER-101": { pin: "101", name: "Rahul Sharma", role: "customer" },
+    "USER-102": { pin: "102", name: "Priya Patel", role: "customer" },
+    "USER-103": { pin: "103", name: "Amit Kumar", role: "customer" },
+    "DEMO":     { pin: "1234", name: "Demo Shopper", role: "customer" }
+};
+
+let isAuthenticatedUser = false;
+
 function updateUserDisplay() {
     const nameEl = $("userSessionName");
-    if (nameEl) nameEl.textContent = currentUserId;
+    if (nameEl) {
+        const acc = VALID_CUSTOMER_ACCOUNTS[currentUserId];
+        nameEl.textContent = acc ? `${currentUserId} (${acc.name.split(' ')[0]})` : currentUserId;
+    }
     localStorage.setItem("trolley_user_id", currentUserId);
 }
 
-function openUserModal() {
+function openUserModal(forceLock = false) {
     const modal = $("userLoginModal");
     const input = $("userIdInput");
-    if (input) input.value = currentUserId;
-    if (modal) modal.showModal();
+    const pin = $("userPinInput");
+    const err = $("loginErrorMsg");
+    if (err) err.classList.add("hidden");
+    if (input) input.value = currentUserId || "USER-101";
+    if (pin) pin.value = "";
+    if (modal) {
+        if (!modal.open) modal.showModal();
+        if (forceLock) {
+            // Prevent closing with Esc key when authentication is required
+            modal.oncancel = (e) => e.preventDefault();
+        }
+    }
 }
 
 function closeUserModal() {
     const modal = $("userLoginModal");
-    if (modal) modal.close();
+    if (modal && modal.open) modal.close();
 }
 
-function quickSelectUser(uid) {
-    const input = $("userIdInput");
-    if (input) input.value = uid;
+function quickFillAccount(uid, pin) {
+    const userInput = $("userIdInput");
+    const pinInput = $("userPinInput");
+    const err = $("loginErrorMsg");
+    if (err) err.classList.add("hidden");
+    if (userInput) userInput.value = uid;
+    if (pinInput) pinInput.value = pin;
 }
 
-window.quickSelectUser = quickSelectUser;
+window.quickFillAccount = quickFillAccount;
 window.dismissSecurityBanner = dismissSecurityBanner;
 
 function renderCart() {
@@ -771,6 +806,11 @@ function renderCart() {
 // 6. Checkout & Stock Deduction (Verifies Weight at Checking Time)
 // -------------------------------------------------------------------------
 async function processCheckout() {
+    if (!isAuthenticatedUser) {
+        openUserModal(true);
+        return;
+    }
+
     const items = Object.values(cart);
     if (!items.length) return;
 
@@ -1822,23 +1862,41 @@ function setupEventListeners() {
 
     // User Session Login Listeners
     const userBtn = $("userSessionBtn");
-    if (userBtn) userBtn.addEventListener("click", openUserModal);
+    if (userBtn) userBtn.addEventListener("click", () => openUserModal(false));
 
     const userForm = $("userLoginForm");
     if (userForm) {
         userForm.addEventListener("submit", (e) => {
             e.preventDefault();
             const input = $("userIdInput");
-            if (input && input.value.trim()) {
-                currentUserId = input.value.trim().toUpperCase();
-                updateUserDisplay();
-                sessionPaid = false; // Reset session for new user
-                cart = {};
-                renderCart();
-                syncActiveSessionToFirebase();
-                closeUserModal();
-                speakText(getLocalizedText("user_ready", { user: currentUserId }), currentLanguage);
+            const pinInput = $("userPinInput");
+            const errorEl = $("loginErrorMsg");
+            const errorText = $("loginErrorText");
+
+            const enteredUid = (input?.value || "").trim().toUpperCase();
+            const enteredPin = (pinInput?.value || "").trim();
+
+            const account = VALID_CUSTOMER_ACCOUNTS[enteredUid];
+            if (!account || account.pin !== enteredPin) {
+                if (errorEl) errorEl.classList.remove("hidden");
+                if (errorText) errorText.textContent = "Invalid User ID or PIN. Please check your credentials.";
+                return;
             }
+
+            // Authentication successful!
+            isAuthenticatedUser = true;
+            sessionStorage.setItem("customer_auth", enteredUid);
+            if (errorEl) errorEl.classList.add("hidden");
+
+            currentUserId = enteredUid;
+            updateUserDisplay();
+            sessionPaid = false; // Reset session for new user
+            cart = {};
+            renderCart();
+            syncActiveSessionToFirebase();
+            closeUserModal();
+
+            speakText(`Welcome ${account.name.split(' ')[0]}. You are logged in with ${currentUserId}. Happy shopping!`, currentLanguage);
         });
     }
 
@@ -1860,6 +1918,20 @@ function setupEventListeners() {
 // Initial Boot Sequence (runs when DOM is loaded)
 async function init() {
     setupEventListeners();
+
+    // Check if user is already authenticated in this browser tab
+    const savedAuth = sessionStorage.getItem("customer_auth");
+    if (savedAuth && VALID_CUSTOMER_ACCOUNTS[savedAuth]) {
+        currentUserId = savedAuth;
+        isAuthenticatedUser = true;
+    } else {
+        isAuthenticatedUser = false;
+        // Enforce mandatory login gate right in the beginning!
+        setTimeout(() => {
+            openUserModal(true);
+        }, 300);
+    }
+
     updateUserDisplay();
     updateBudgetTracker(0);
 
