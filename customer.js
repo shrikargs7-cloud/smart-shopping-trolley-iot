@@ -1437,34 +1437,38 @@ function checkAndExecuteDirectIntent(phrase) {
         }
     }
 
+    // Check if this is a recipe inquiry or conversational query (should be answered by Gemini AI, not executed as cart remove)
+    const isRecipeOrInfoQuery = /(?:recipe|ingredient|how\s+to\s+make|what\s+(?:do\s+i\s+need|to\s+buy)|suggest|can\s+you\s+drop\s+the\s+ingredients)/i.test(text);
+
     // 4. ADD ITEM (e.g. "add 1 milk", "add milk", "add two bread", "put milk", "include paneer")
-    const addMatch = text.match(/(?:add|put|buy|insert|include)\s*(?:(\d+|one|two|three|four|five)\s+)?([a-z\s]+?)(?:\s+to\s+cart|\s+in\s+cart|\s+to\s+my\s+cart|$)/i);
-    if (addMatch && addMatch[2]) {
-        let itemQuery = addMatch[2].trim().replace(/^(?:a|an|the|some)\s+/, "");
-        const wordNum = { one: 1, two: 2, three: 3, four: 4, five: 5 };
-        const qty = Number(addMatch[1]) || wordNum[addMatch[1]] || 1;
+    if (!isRecipeOrInfoQuery) {
+        const addMatch = text.match(/(?:add|put|buy|insert|include)\s*(?:(\d+|one|two|three|four|five)\s+)?([a-z\s]+?)(?:\s+to\s+cart|\s+in\s+cart|\s+to\s+my\s+cart|$)/i);
+        if (addMatch && addMatch[2]) {
+            let itemQuery = addMatch[2].trim().replace(/^(?:a|an|the|some)\s+/, "");
+            const wordNum = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+            const qty = Number(addMatch[1]) || wordNum[addMatch[1]] || 1;
 
-        if (itemQuery.length > 2 && !itemQuery.includes("budget") && !itemQuery.includes("checkout")) {
-            executeAgentAction({
-                action: "ADD_ITEM",
-                item: itemQuery,
-                quantity: qty
-            });
-            speakText(`I've added ${qty} ${itemQuery} to your cart.`);
-            return true;
+            if (itemQuery.length > 2 && !itemQuery.includes("budget") && !itemQuery.includes("checkout")) {
+                executeAgentAction({
+                    action: "ADD_ITEM",
+                    item: itemQuery,
+                    quantity: qty
+                });
+                speakText(`I've added ${qty} ${itemQuery} to your cart.`);
+                return true;
+            }
         }
-    }
 
-    // 5. REMOVE ITEM (e.g. "remove milk", "delete bread", "take out the chips")
-    const removeMatch = text.match(/(?:remove|delete|take\s*out|drop)\s*(?:the\s+)?([a-z\s]+?)(?:\s+from\s+cart|$)/i);
-    if (removeMatch && removeMatch[1]) {
-        const itemQuery = removeMatch[1].trim();
-        if (itemQuery.length > 2) {
+        // 5. REMOVE ITEM (e.g. "remove milk", "delete bread", "take out the chips", "drop milk from cart")
+        // Require explicit cart context or standard removal verbs, not conversational questions
+        const removeMatch = text.match(/(?:remove|delete|take\s*out)\s*(?:the\s+)?([a-z\s]+?)(?:\s+from\s+cart|$)|(?:drop)\s*(?:the\s+)?([a-z\s]+?)\s+from\s+cart/i);
+        const removedItem = removeMatch ? (removeMatch[1] || removeMatch[2] || "").trim() : "";
+        if (removedItem && removedItem.length > 2 && !removedItem.includes("ingredient") && !removedItem.includes("recipe")) {
             executeAgentAction({
                 action: "REMOVE_ITEM",
-                item: itemQuery
+                item: removedItem
             });
-            speakText(`I've removed ${itemQuery} from your cart.`);
+            speakText(`I've removed ${removedItem} from your cart.`);
             return true;
         }
     }
