@@ -1051,7 +1051,9 @@ function renderCart() {
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
                             <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHTML(item.name)}</h4>
-                            ${isHeld ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">RESERVED (TAP CARD)</span>' : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">SCANNED</span>'}
+                            ${isHeld 
+                                ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 animate-pulse"><i class="fas fa-lock mr-1 text-[9px]"></i>LOCKED (TAP CARD TO SCAN)</span>' 
+                                : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80"><i class="fas fa-check-circle mr-1 text-[9px]"></i>SCANNED</span>'}
                         </div>
                         <p class="text-xs text-slate-400 font-mono mt-0.5">
                             <span class="bg-slate-200/60 text-slate-600 px-1.5 py-0.5 rounded text-[11px]">${item.uid}</span>
@@ -1440,7 +1442,20 @@ function checkAndExecuteDirectIntent(phrase) {
     // Check if this is a recipe inquiry or conversational query (should be answered by Gemini AI, not executed as cart remove)
     const isRecipeOrInfoQuery = /(?:recipe|ingredient|how\s+to\s+make|what\s+(?:do\s+i\s+need|to\s+buy)|suggest|can\s+you\s+drop\s+the\s+ingredients)/i.test(text);
 
-    // 4. ADD ITEM (e.g. "add 1 milk", "add milk", "add two bread", "put milk", "include paneer")
+    // 4. HOLD / LOCK ITEM (Ticket Booking Pre-Reserve, e.g. "lock milk", "hold bread", "reserve bananas", "lock that product")
+    const lockMatch = text.match(/(?:lock|hold|reserve)\s*(?:the\s+|that\s+)?([a-z0-9\s]+?)(?:\s+for\s+me|\s+item|\s+product|$)/i);
+    if (!isRecipeOrInfoQuery && lockMatch && lockMatch[1]) {
+        const itemQuery = lockMatch[1].trim().replace(/^(?:a|an|the|that)\s+/, "");
+        if (itemQuery.length >= 2 && !itemQuery.includes("budget") && !itemQuery.includes("cart")) {
+            executeAgentAction({
+                action: "HOLD_ITEM",
+                item: itemQuery
+            });
+            return true;
+        }
+    }
+
+    // 5. ADD ITEM (e.g. "add 1 milk", "add milk", "add two bread", "put milk", "include paneer")
     if (!isRecipeOrInfoQuery) {
         const addMatch = text.match(/(?:add|put|buy|insert|include)\s*(?:(\d+|one|two|three|four|five)\s+)?([a-z\s]+?)(?:\s+to\s+cart|\s+in\s+cart|\s+to\s+my\s+cart|$)/i);
         if (addMatch && addMatch[2]) {
@@ -1459,7 +1474,7 @@ function checkAndExecuteDirectIntent(phrase) {
             }
         }
 
-        // 5. REMOVE ITEM (e.g. "remove milk", "delete bread", "take out the chips", "drop milk from cart")
+        // 6. REMOVE ITEM (e.g. "remove milk", "delete bread", "take out the chips", "drop milk from cart")
         // Require explicit cart context or standard removal verbs, not conversational questions
         const removeMatch = text.match(/(?:remove|delete|take\s*out)\s*(?:the\s+)?([a-z\s]+?)(?:\s+from\s+cart|$)|(?:drop)\s*(?:the\s+)?([a-z\s]+?)\s+from\s+cart/i);
         const removedItem = removeMatch ? (removeMatch[1] || removeMatch[2] || "").trim() : "";
@@ -1508,6 +1523,22 @@ function executeAgentAction(actionObj) {
             } else {
                 // If item not registered, add placeholder
                 addItemToCart("ITEM-" + Date.now().toString().slice(-4), actionObj.item || "Requested Item", 40);
+            }
+            break;
+        }
+
+        case "HOLD_ITEM":
+        case "LOCK_ITEM": {
+            const queryName = (actionObj.item || "").toLowerCase();
+            const foundEntry = Object.entries(allProducts).find(([uid, p]) => 
+                (p.name || "").toLowerCase().includes(queryName) || uid.toLowerCase() === queryName
+            );
+
+            if (foundEntry) {
+                const [uid] = foundEntry;
+                holdItemReservation(uid);
+            } else {
+                speakText(`I couldn't find ${actionObj.item || 'that product'} in our aisle catalog.`, currentLanguage);
             }
             break;
         }
