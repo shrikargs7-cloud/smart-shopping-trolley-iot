@@ -3,39 +3,102 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Trolley - Customer Self Checkout</title>
+    <title>Smart Trolley - Cashierless Checkout</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        canvas: '#F8FAFC',
+                        sage: {
+                            50: '#F0FDF4',
+                            100: '#DCFCE7',
+                            200: '#BBF7D0',
+                            500: '#22C55E',
+                            600: '#16A34A',
+                            700: '#15803D',
+                        },
+                        calm: {
+                            50: '#F0FDFA',
+                            100: '#CCFBF1',
+                            500: '#14B8A6',
+                            600: '#0D9488',
+                            700: '#0F766E',
+                            800: '#115E59',
+                            900: '#134E4A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     <style>
-        body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-        .slide-in { animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #F8FAFC;
+        }
+        .slide-in {
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 flex flex-col min-h-screen">
+<body class="bg-slate-50/80 text-slate-800 flex flex-col min-h-screen antialiased">
 
-    <!-- Top Navigation Bar -->
-    <header class="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white shadow-lg sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex items-center space-x-2.5 sm:space-x-3">
-                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center text-lg sm:text-xl shadow-inner shrink-0">
+    <!-- Top Navigation Bar - Soothing Deep Slate with Calming Accents -->
+    <header class="bg-slate-900 text-slate-100 shadow-sm border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700/80 flex items-center justify-center text-lg text-emerald-400 shadow-inner shrink-0">
                     🛒
                 </div>
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Smart Cart <span class="text-blue-200 text-xs sm:text-sm font-normal">#TRL-01</span></h1>
-                    <p class="text-[10px] sm:text-xs text-blue-200">Cashier-less Self Checkout</p>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Smart Cart</h1>
+                        <span class="text-[11px] font-semibold tracking-wide px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">#TRL-01</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 font-medium">Cashier-less Self Checkout</p>
                 </div>
             </div>
 
-            <div class="flex items-center space-x-2 sm:space-x-3 ml-auto sm:ml-0">
+            <div class="flex items-center space-x-2 sm:space-x-2.5 ml-auto sm:ml-0 flex-wrap">
                 <!-- User ID Badge / Switch User -->
-                <button id="userSessionBtn" title="Current Shopping User" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 transition shrink-0">
-                    <i class="fas fa-user-circle text-xs text-blue-200"></i>
+                <button id="userSessionBtn" title="Current Shopping User" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800/90 hover:bg-slate-800 text-slate-200 border border-slate-700 transition shrink-0">
+                    <i class="fas fa-user-circle text-xs text-teal-400"></i>
                     <span id="userSessionName">User: Loading...</span>
                 </button>
 
                 <!-- Hands-free "Hey Aura" Wake-Word Indicator / Toggle -->
-                <button id="wakeWordToggleBtn" title="Toggle 'Hey Aura' wake-word detection" class="flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 transition shrink-0">
+                <button id="wakeWordToggleBtn" title="Toggle 'Hey Aura' wake-word detection" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800/90 hover:bg-slate-800 text-slate-200 border border-slate-700 transition shrink-0">
                     <span id="wakeWordDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span id="wakeWordText">Hey Aura: ON</span>
                 </button>
@@ -43,23 +106,26 @@
                 <!-- Multilingual Voice Agent Selector -->
                 <div class="relative inline-flex items-center shrink-0">
                     <select id="languageSelect" title="Select Voice Agent Language"
-                            class="appearance-none bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] sm:text-xs py-1 sm:py-1.5 pl-6 sm:pl-7 pr-6 rounded-full border border-white/20 focus:outline-none focus:ring-1 focus:ring-white/40 cursor-pointer transition">
-                        <option value="en-IN" class="text-slate-800">🌐 English</option>
-                        <option value="hi-IN" class="text-slate-800">🇮🇳 हिंदी (Hindi)</option>
-                        <option value="kn-IN" class="text-slate-800">🟡 ಕನ್ನಡ (Kannada)</option>
-                        <option value="te-IN" class="text-slate-800">🇮🇳 తెలుగు (Telugu)</option>
-                        <option value="ta-IN" class="text-slate-800">🇮🇳 தமிழ் (Tamil)</option>
+                            class="appearance-none bg-slate-800/90 hover:bg-slate-800 text-slate-200 font-semibold text-xs py-1.5 pl-7 pr-6 rounded-full border border-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer transition">
+                        <option value="en-IN" class="bg-slate-900 text-slate-200">🌐 English</option>
+                        <option value="hi-IN" class="bg-slate-900 text-slate-200">🇮🇳 हिंदी (Hindi)</option>
+                        <option value="kn-IN" class="bg-slate-900 text-slate-200">🟡 ಕನ್ನಡ (Kannada)</option>
+                        <option value="te-IN" class="bg-slate-900 text-slate-200">🇮🇳 తెలుగు (Telugu)</option>
+                        <option value="ta-IN" class="bg-slate-900 text-slate-200">🇮🇳 தமிழ் (Tamil)</option>
                     </select>
-                    <span class="absolute left-2 text-[10px] sm:text-[11px] pointer-events-none">🗣️</span>
-                    <i class="fas fa-chevron-down absolute right-2 text-[8px] text-blue-200 pointer-events-none"></i>
+                    <span class="absolute left-2.5 text-[11px] pointer-events-none">🗣️</span>
+                    <i class="fas fa-chevron-down absolute right-2 text-[8px] text-slate-400 pointer-events-none"></i>
                 </div>
 
-                <div class="flex items-center space-x-1.5 sm:space-x-2 bg-black/25 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs border border-white/10 shrink-0">
-                    <span id="statusDot" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <!-- Hardware Connection Status -->
+                <div class="flex items-center space-x-1.5 bg-slate-800/60 px-3 py-1.5 rounded-full text-xs text-slate-300 border border-slate-700/60 shrink-0">
+                    <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     <span id="statusText">Connecting...</span>
                 </div>
-                <a href="/admin" class="text-[11px] sm:text-xs bg-white/10 hover:bg-white/20 transition px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-white/20 flex items-center space-x-1 sm:space-x-1.5 shrink-0">
-                    <i class="fas fa-boxes"></i>
+
+                <!-- Admin Link -->
+                <a href="/admin" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800/90 hover:bg-slate-800 transition px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-1.5 shrink-0">
+                    <i class="fas fa-boxes text-slate-400 text-xs"></i>
                     <span class="hidden sm:inline">Admin View</span>
                     <span class="sm:hidden">Admin</span>
                 </a>
@@ -67,61 +133,61 @@
         </div>
     </header>
 
-    <!-- Security & Anti-Theft Alert Banner (Hidden by default, flashes on weight mismatch / post-pay scan) -->
-    <div id="securityAlertBanner" class="hidden bg-rose-600 text-white px-4 py-3 shadow-lg border-b-2 border-rose-800 transition-all">
+    <!-- Security & Anti-Theft Alert Banner (Gentle Rose Alert, Non-Jarring) -->
+    <div id="securityAlertBanner" class="hidden bg-rose-50 text-rose-900 px-4 py-3 border-b border-rose-200 transition-all">
         <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
             <div class="flex items-center space-x-3">
-                <span class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-lg animate-bounce">🚨</span>
+                <span class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-sm font-bold shrink-0">⚠️</span>
                 <div>
-                    <h4 class="font-black text-sm tracking-wide uppercase flex items-center gap-1.5">
+                    <h4 class="font-bold text-xs sm:text-sm text-rose-900 flex items-center gap-1.5">
                         <span id="securityAlertTitle">Security Alert: Weight Mismatch Detected</span>
                     </h4>
-                    <p id="securityAlertDesc" class="text-xs text-rose-100 mt-0.5">
+                    <p id="securityAlertDesc" class="text-xs text-rose-700 mt-0.5">
                         An unscanned item was placed in the cart or weights do not tally. Please scan all items or remove unscanned items.
                     </p>
                 </div>
             </div>
-            <button id="dismissSecurityAlertBtn" onclick="dismissSecurityBanner()" class="text-xs font-bold bg-white text-rose-700 px-3 py-1.5 rounded-lg hover:bg-rose-50 transition shrink-0">
+            <button id="dismissSecurityAlertBtn" onclick="dismissSecurityBanner()" class="text-xs font-semibold bg-white text-rose-700 px-3 py-1.5 rounded-lg border border-rose-300 hover:bg-rose-100/50 transition shrink-0">
                 Dismiss
             </button>
         </div>
     </div>
 
     <!-- Main Content Container -->
-    <main class="max-w-6xl mx-auto w-full p-3 sm:p-4 md:p-6 flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6">
+    <main class="max-w-6xl mx-auto w-full p-3 sm:p-5 md:p-6 flex-1 flex flex-col lg:flex-row gap-5 sm:gap-6">
 
         <!-- Left Column: Scanned Cart Items & Pre-Reserve Store Catalog -->
-        <section class="flex-1 flex flex-col gap-4 sm:gap-6">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden">
+        <section class="flex-1 flex flex-col gap-5 sm:gap-6">
+            <div class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(15,23,42,0.04)] border border-slate-200/80 flex-1 flex flex-col overflow-hidden">
                 <!-- Navigation Tabs: Active Cart vs Store Catalog (Ticket Booking) -->
-                <div class="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                    <div class="flex items-center space-x-1.5 sm:space-x-2">
-                        <button id="tabCartBtn" onclick="switchCustomerTab('cart')" class="px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-blue-700 shadow-sm border border-slate-200 flex items-center space-x-1.5 transition">
-                            <i class="fas fa-cart-shopping text-blue-600"></i>
+                <div class="px-3 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                    <div class="flex items-center space-x-2">
+                        <button id="tabCartBtn" onclick="switchCustomerTab('cart')" class="px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-slate-800 shadow-sm border border-slate-200/90 flex items-center space-x-2 transition">
+                            <i class="fas fa-cart-shopping text-teal-600"></i>
                             <span>My Trolley Cart</span>
-                            <span id="badgeCount" class="bg-blue-100 text-blue-700 font-bold text-[10px] px-2 py-0.5 rounded-full ml-1">0 items</span>
+                            <span id="badgeCount" class="bg-teal-50 text-teal-700 font-bold text-[10px] px-2 py-0.5 rounded-full border border-teal-200/60 ml-0.5">0 items</span>
                         </button>
-                        <button id="tabCatalogBtn" onclick="switchCustomerTab('catalog')" class="px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent flex items-center space-x-1.5 transition">
+                        <button id="tabCatalogBtn" onclick="switchCustomerTab('catalog')" class="px-3.5 py-1.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 border border-transparent flex items-center space-x-2 transition">
                             <i class="fas fa-ticket text-amber-500"></i>
                             <span>Aisle Pre-Reserve</span>
-                            <span id="reservedBadgeCount" class="hidden bg-amber-100 text-amber-800 font-bold text-[10px] px-2 py-0.5 rounded-full ml-1">0 held</span>
+                            <span id="reservedBadgeCount" class="hidden bg-amber-50 text-amber-700 font-bold text-[10px] px-2 py-0.5 rounded-full border border-amber-200/60 ml-0.5">0 held</span>
                         </button>
                     </div>
-                    <button id="clearCartBtn" class="text-xs text-rose-600 hover:text-rose-700 font-semibold hover:underline flex items-center space-x-1">
-                        <i class="far fa-trash-can"></i>
+                    <button id="clearCartBtn" class="text-xs text-slate-400 hover:text-rose-600 font-medium hover:underline flex items-center space-x-1 transition">
+                        <i class="far fa-trash-can text-[11px]"></i>
                         <span class="hidden sm:inline">Clear Cart</span>
                     </button>
                 </div>
 
                 <!-- TAB 1: Live Cart Items View -->
-                <div id="viewCartContent" class="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 min-h-[300px] sm:min-h-[350px]">
+                <div id="viewCartContent" class="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 min-h-[320px]">
                     <!-- Empty Cart Placeholder -->
                     <div id="emptyCartView" class="h-full flex flex-col items-center justify-center text-center p-8 text-slate-400">
-                        <div class="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center text-3xl mb-3 text-slate-300">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-100/80 border border-slate-200/60 flex items-center justify-center text-2xl mb-3 text-slate-400 shadow-xs">
                             🛒
                         </div>
-                        <p class="font-bold text-slate-700 text-base">Your cart is empty</p>
-                        <p class="text-xs text-slate-400 mt-1 max-w-sm">Tap an RFID card on the trolley or reserve items from the Aisle Pre-Reserve tab.</p>
+                        <p class="font-bold text-slate-700 text-sm sm:text-base">Your cart is empty</p>
+                        <p class="text-xs text-slate-400 mt-1 max-w-sm">Tap an RFID product tag at the trolley or reserve items from the Aisle Pre-Reserve tab.</p>
                     </div>
 
                     <!-- Cart Item Cards -->
@@ -131,10 +197,10 @@
                 </div>
 
                 <!-- TAB 2: Aisle Catalog & Ticket Booking Reservation View -->
-                <div id="viewCatalogContent" class="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 min-h-[300px] sm:min-h-[350px] hidden">
-                    <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-xl p-3.5 mb-4 text-xs">
+                <div id="viewCatalogContent" class="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 min-h-[320px] hidden">
+                    <div class="bg-amber-50/60 border border-amber-200/70 rounded-xl p-3.5 mb-4 text-xs">
                         <div class="flex items-center space-x-2 text-amber-900 font-bold mb-1">
-                            <i class="fas fa-clock text-amber-600"></i>
+                            <i class="fas fa-clock text-amber-600 text-xs"></i>
                             <span>Ticket Booking Algorithm (15-Min Item Hold)</span>
                         </div>
                         <p class="text-amber-800/90 leading-relaxed text-[11px]">
@@ -150,47 +216,47 @@
             </div>
         </section>
 
-        <!-- Right Column: Bill Summary & Checkout -->
-        <aside class="w-full lg:w-96 flex flex-col gap-6">
+        <!-- Right Column: Bill Summary & Verification Cards -->
+        <aside class="w-full lg:w-96 flex flex-col gap-5">
 
             <!-- Live Weight & Anti-Theft Verification Card -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+            <div class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(15,23,42,0.04)] border border-slate-200/80 p-5 flex flex-col">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center space-x-1.5">
-                        <i class="fas fa-scale-balanced text-emerald-600"></i>
+                        <i class="fas fa-scale-balanced text-teal-600"></i>
                         <span>5kg Load Sensor Verification</span>
                     </span>
-                    <span id="weightStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    <span id="weightStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/60">
                         VERIFIED AT CHECKOUT
                     </span>
                 </div>
                 <div class="flex items-baseline justify-between text-xs mb-2">
                     <span class="text-slate-500">Cart Scale Weight:</span>
-                    <span class="font-extrabold text-slate-800"><span id="cartActualWeight">0g</span> / <span id="cartExpectedWeight" class="text-slate-500">0g expected</span></span>
+                    <span class="font-extrabold text-slate-800"><span id="cartActualWeight">0g</span> / <span id="cartExpectedWeight" class="text-slate-400 font-normal">0g expected</span></span>
                 </div>
                 <!-- Weight Delta Bar -->
-                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
-                    <div id="weightProgressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 100%"></div>
+                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/60">
+                    <div id="weightProgressBar" class="bg-teal-500 h-2 rounded-full transition-all duration-500" style="width: 100%"></div>
                 </div>
-                <div id="weightAlertMsg" class="text-[11px] mt-2 font-medium text-slate-500 flex items-center gap-1">
-                    <i class="fas fa-info-circle text-blue-500"></i>
+                <div id="weightAlertMsg" class="text-[11px] mt-2 font-medium text-slate-500 flex items-center gap-1.5">
+                    <i class="fas fa-info-circle text-slate-400"></i>
                     <span>Add items freely. Weight verification checks at checkout.</span>
                 </div>
 
                 <!-- Simulation & Weight Testing Controls -->
                 <div class="mt-3 pt-3 border-t border-slate-100 text-[11px]">
-                    <div class="flex items-center justify-between text-slate-500 mb-1">
-                        <span class="font-semibold"><i class="fas fa-sliders mr-1 text-indigo-500"></i>Simulate Weight:</span>
-                        <span id="simWeightLabel" class="font-bold text-slate-700">Live ESP32</span>
+                    <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                        <span class="font-semibold text-slate-600"><i class="fas fa-sliders mr-1 text-slate-400"></i>Simulate Weight:</span>
+                        <span id="simWeightLabel" class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-[10px]">Live ESP32</span>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5 mt-1.5">
-                        <button type="button" onclick="simulateScaleWeight('match')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold transition text-center" title="Set actual weight equal to expected cart weight">
+                        <button type="button" onclick="simulateScaleWeight('match')" class="px-2 py-1.5 bg-teal-50/80 hover:bg-teal-100 text-teal-700 border border-teal-200/80 rounded-lg text-[10px] font-bold transition text-center" title="Set actual weight equal to expected cart weight">
                             ✓ Match Cart
                         </button>
-                        <button type="button" onclick="simulateScaleWeight('mismatch')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[10px] font-bold transition text-center" title="Add extra 350g to test checkout buzzer alarm">
+                        <button type="button" onclick="simulateScaleWeight('mismatch')" class="px-2 py-1.5 bg-amber-50/80 hover:bg-amber-100 text-amber-700 border border-amber-200/80 rounded-lg text-[10px] font-bold transition text-center" title="Add extra 350g to test checkout buzzer alarm">
                             +350g Mismatch
                         </button>
-                        <button type="button" onclick="simulateScaleWeight('zero')" class="px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded text-[10px] font-bold transition text-center" title="Reset actual weight to 0g">
+                        <button type="button" onclick="simulateScaleWeight('zero')" class="px-2 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[10px] font-bold transition text-center" title="Reset actual weight to 0g">
                             Reset (0g)
                         </button>
                     </div>
@@ -198,21 +264,21 @@
             </div>
 
             <!-- Budget Tracker Card -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+            <div class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(15,23,42,0.04)] border border-slate-200/80 p-5 flex flex-col">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center space-x-1.5">
-                        <i class="fas fa-wallet text-indigo-600"></i>
+                        <i class="fas fa-wallet text-slate-500"></i>
                         <span>Shopping Budget Tracker</span>
                     </span>
-                    <button id="setBudgetBtn" class="text-[11px] text-blue-600 hover:underline font-semibold">Change</button>
+                    <button id="setBudgetBtn" class="text-[11px] text-teal-600 hover:text-teal-700 font-semibold hover:underline">Change</button>
                 </div>
                 <div class="flex items-baseline justify-between text-xs mb-2">
                     <span class="text-slate-500">Current Spent:</span>
-                    <span class="font-extrabold text-slate-800"><span id="budgetSpent">₹0.00</span> / <span id="budgetLimitDisplay" class="text-indigo-600">₹500</span></span>
+                    <span class="font-extrabold text-slate-800"><span id="budgetSpent">₹0.00</span> / <span id="budgetLimitDisplay" class="text-slate-500 font-normal">₹500</span></span>
                 </div>
                 <!-- Progress Bar -->
-                <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
-                    <div id="budgetProgressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/60">
+                    <div id="budgetProgressBar" class="bg-teal-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
                 </div>
                 <div id="budgetAlertMsg" class="text-[11px] mt-2 font-medium text-slate-500 min-h-[16px]">
                     Within your shopping budget
@@ -220,50 +286,51 @@
             </div>
 
             <!-- AI Recipe & Product Recommendation Card -->
-            <div id="recipeRecommenderCard" class="hidden bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/90 rounded-2xl p-4 text-xs shadow-sm">
+            <div id="recipeRecommenderCard" class="hidden bg-slate-50 border border-slate-200/90 rounded-2xl p-4 text-xs shadow-xs">
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="font-bold text-amber-900 flex items-center space-x-1.5">
+                    <span class="font-bold text-slate-800 flex items-center space-x-1.5">
                         <span>✨</span>
                         <span id="recipeTitle">Smart Cart Insight</span>
                     </span>
-                    <button onclick="dismissRecipeCard()" class="text-amber-500 hover:text-amber-700 font-bold text-sm">×</button>
+                    <button onclick="dismissRecipeCard()" class="text-slate-400 hover:text-slate-600 font-bold text-sm">×</button>
                 </div>
-                <p id="recipeSuggestionText" class="text-amber-800 leading-relaxed mb-2">
+                <p id="recipeSuggestionText" class="text-slate-600 leading-relaxed mb-2">
                     Analyzing your basket...
                 </p>
                 <div id="recipeActionChips" class="flex flex-wrap gap-1.5"></div>
             </div>
 
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
-                <h3 class="font-bold text-slate-800 text-lg border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
+            <!-- Order Bill Summary Card -->
+            <div class="bg-white rounded-2xl shadow-[0_2px_12px_rgba(15,23,42,0.04)] border border-slate-200/80 p-5 sm:p-6 flex flex-col">
+                <h3 class="font-bold text-slate-900 text-base border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
                     <span>Order Bill Summary</span>
-                    <i class="fas fa-receipt text-slate-400 text-base"></i>
+                    <i class="fas fa-receipt text-slate-400 text-sm"></i>
                 </h3>
 
-                <div class="space-y-3 text-sm text-slate-600 flex-1">
+                <div class="space-y-2.5 text-xs sm:text-sm text-slate-600 flex-1">
                     <div class="flex justify-between">
-                        <span>Total Items</span>
+                        <span class="text-slate-500">Total Items</span>
                         <span id="summaryTotalItems" class="font-semibold text-slate-800">0</span>
                     </div>
                     <div class="flex justify-between">
-                        <span>Subtotal</span>
+                        <span class="text-slate-500">Subtotal</span>
                         <span id="summarySubtotal" class="font-semibold text-slate-800">₹0.00</span>
                     </div>
-                    <div class="flex justify-between text-slate-500 text-xs">
+                    <div class="flex justify-between text-slate-400 text-xs">
                         <span>GST / Taxes (5%)</span>
                         <span id="summaryTaxes">₹0.00</span>
                     </div>
-                    <div class="border-t border-dashed border-slate-200 pt-3 mt-3 flex justify-between items-baseline">
-                        <span class="text-base font-bold text-slate-900">Total Payable</span>
-                        <span id="summaryPayable" class="text-2xl font-black text-blue-700">₹0.00</span>
+                    <div class="border-t border-slate-100 pt-3 mt-3 flex justify-between items-baseline">
+                        <span class="text-sm font-bold text-slate-900">Total Payable</span>
+                        <span id="summaryPayable" class="text-2xl font-extrabold text-slate-900 tracking-tight">₹0.00</span>
                     </div>
                 </div>
 
-                <div class="mt-6 pt-5 border-t border-slate-100">
+                <div class="mt-5 pt-4 border-t border-slate-100">
                     <button id="payCheckoutBtn" disabled 
-                            class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition flex items-center justify-center space-x-2 text-base">
-                        <i class="fas fa-lock text-sm"></i>
-                        <span>Pay & Self-Checkout</span>
+                            class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold py-3.5 px-4 rounded-xl shadow-xs transition flex items-center justify-center space-x-2 text-sm tracking-wide">
+                        <i class="fas fa-lock text-xs"></i>
+                        <span>Pay &amp; Self-Checkout</span>
                     </button>
                     <p class="text-[11px] text-center text-slate-400 mt-2">
                         Inventory stock automatically deducts upon checkout
@@ -271,13 +338,13 @@
                 </div>
             </div>
 
-            <!-- Live Status Notice -->
-            <div class="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4 text-xs text-blue-900">
-                <div class="font-bold flex items-center space-x-1.5 mb-1 text-blue-800">
-                    <i class="fas fa-wifi text-emerald-600"></i>
+            <!-- Hardware Notice Card -->
+            <div class="bg-slate-50/70 border border-slate-200/70 rounded-2xl p-4 text-xs text-slate-600">
+                <div class="font-bold flex items-center space-x-1.5 mb-1 text-slate-800">
+                    <i class="fas fa-wifi text-emerald-600 text-xs"></i>
                     <span>Hardware Integration Active</span>
                 </div>
-                <p class="text-blue-700/90 leading-relaxed">
+                <p class="text-slate-500 leading-relaxed text-[11px]">
                     Connected to Firebase Realtime Database. Any scan from the ESP32 RFID module is detected within seconds.
                 </p>
             </div>
@@ -287,41 +354,41 @@
     <!-- Floating Gemini AI In-Store Assistant -->
     <div id="aiChatWidget" class="fixed bottom-3 sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end">
         <!-- Chat Panel (hidden by default) -->
-        <div id="aiChatPanel" class="hidden mb-2 sm:mb-3 w-[calc(100vw-1.5rem)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[75vh] sm:h-[480px] max-h-[560px]">
+        <div id="aiChatPanel" class="hidden mb-2 sm:mb-3 w-[calc(100vw-1.5rem)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col h-[75vh] sm:h-[480px] max-h-[560px]">
             <!-- Header -->
-            <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-800 text-white px-4 py-3 flex items-center justify-between">
-                <div class="flex items-center space-x-2">
-                    <span class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-base">🤖</span>
+            <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
+                <div class="flex items-center space-x-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-sm">🤖</span>
                     <div>
-                        <h4 class="font-bold text-sm">Aura AI Shopping Agent</h4>
-                        <p class="text-[10px] text-blue-200">Voice-Controlled &amp; Autonomous Cart Agent</p>
+                        <h4 class="font-bold text-xs sm:text-sm text-white">Aura AI Shopping Agent</h4>
+                        <p class="text-[10px] text-slate-400">Voice-Controlled &amp; Autonomous Cart Agent</p>
                     </div>
                 </div>
-                <button id="closeAiChatBtn" class="text-white/80 hover:text-white text-lg font-bold">×</button>
+                <button id="closeAiChatBtn" class="text-slate-400 hover:text-white text-lg font-bold">×</button>
             </div>
 
             <!-- Messages Area -->
-            <div id="aiChatMessages" class="flex-1 p-3 overflow-y-auto space-y-3 bg-slate-50 text-xs">
+            <div id="aiChatMessages" class="flex-1 p-3.5 overflow-y-auto space-y-3 bg-slate-50/60 text-xs">
                 <div class="flex items-start space-x-2">
-                    <div class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 text-xs">🤖</div>
-                    <div class="bg-white p-2.5 rounded-2xl rounded-tl-none border border-slate-200 text-slate-700 shadow-sm leading-relaxed">
+                    <div class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 flex items-center justify-center shrink-0 text-[10px]">🤖</div>
+                    <div class="bg-white p-3 rounded-2xl rounded-tl-none border border-slate-200/80 text-slate-700 shadow-xs leading-relaxed">
                         Hello! 👋 I am <strong>Aura</strong>, your calm AI Shopping Agent. You can speak to me naturally: tell me to add or remove items, locate products, set budgets, or self-checkout!
                     </div>
                 </div>
             </div>
 
             <!-- Suggested Quick Agent Actions (Voice/Tap) -->
-            <div class="px-3 py-2 bg-slate-100 border-t border-slate-200 flex gap-1.5 overflow-x-auto text-[11px] whitespace-nowrap scrollbar-none">
-                <button onclick="askQuickPrompt('Add 1 Milk to my cart')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 shrink-0">➕ Add Milk</button>
-                <button onclick="askQuickPrompt('Where is Bread located?')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 shrink-0">🍞 Locate Bread</button>
-                <button onclick="askQuickPrompt('Set my budget to 1000 rupees')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 shrink-0">💳 Budget ₹1,000</button>
-                <button onclick="askQuickPrompt('Scroll to my bill and checkout')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 shrink-0">🛍️ Pay &amp; Checkout</button>
+            <div class="px-3 py-2 bg-slate-100/70 border-t border-slate-200/80 flex gap-1.5 overflow-x-auto text-[11px] whitespace-nowrap scrollbar-none">
+                <button onclick="askQuickPrompt('Add 1 Milk to my cart')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200 text-slate-700 shadow-2xs shrink-0 transition">➕ Add Milk</button>
+                <button onclick="askQuickPrompt('Where is Bread located?')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200 text-slate-700 shadow-2xs shrink-0 transition">🍞 Locate Bread</button>
+                <button onclick="askQuickPrompt('Set my budget to 1000 rupees')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200 text-slate-700 shadow-2xs shrink-0 transition">💳 Budget ₹1,000</button>
+                <button onclick="askQuickPrompt('Scroll to my bill and checkout')" class="bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200 text-slate-700 shadow-2xs shrink-0 transition">🛍️ Pay &amp; Checkout</button>
             </div>
 
             <!-- Input Bar -->
             <form id="aiChatForm" class="p-2 sm:p-2.5 bg-white border-t border-slate-200 flex gap-1.5 sm:gap-2 items-center">
                 <input id="aiChatInput" type="text" placeholder="Speak or type: 'Add 1 Milk'..." 
-                       class="flex-1 bg-slate-100 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                       class="flex-1 bg-slate-50 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500">
                 
                 <!-- Voice Input Microphone Button -->
                 <button type="button" id="aiVoiceBtn" title="Speak to Aura" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs transition shrink-0">
@@ -329,41 +396,41 @@
                 </button>
 
                 <!-- Voice Output Toggle (Mute/Unmute speech) -->
-                <button type="button" id="aiSpeakerToggleBtn" title="Toggle voice response" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-600 flex items-center justify-center text-xs transition shrink-0">
+                <button type="button" id="aiSpeakerToggleBtn" title="Toggle voice response" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-xs transition shrink-0">
                     <i class="fas fa-volume-high"></i>
                 </button>
 
-                <button type="submit" id="aiSendBtn" class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-3 py-2 text-xs font-bold transition flex items-center justify-center shrink-0">
-                    <i class="fas fa-paper-plane"></i>
+                <button type="submit" id="aiSendBtn" class="bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3 py-2 text-xs font-bold transition flex items-center justify-center shrink-0">
+                    <i class="fas fa-paper-plane text-[10px]"></i>
                 </button>
             </form>
         </div>
 
         <!-- Toggle Button -->
-        <button id="toggleAiChatBtn" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-2.5 sm:py-3 px-3.5 sm:px-4 rounded-full shadow-lg flex items-center space-x-2 transition hover:scale-105">
+        <button id="toggleAiChatBtn" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 sm:py-3 px-3.5 sm:px-4 rounded-full shadow-lg border border-slate-700/80 flex items-center space-x-2 transition hover:scale-102">
             <span class="text-base sm:text-lg">🤖</span>
             <span class="text-xs font-semibold">Talk to Aura Agent</span>
         </button>
     </div>
 
     <!-- Initial Shopping Budget Setup Modal -->
-    <dialog id="budgetModal" class="rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/60 max-w-md w-[calc(100vw-2rem)] sm:w-full mx-auto my-auto">
+    <dialog id="budgetModal" class="rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/60 max-w-md w-[calc(100vw-2rem)] sm:w-full mx-auto my-auto border-0">
         <div class="bg-white p-5 sm:p-6 rounded-2xl">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto text-xl sm:text-2xl mb-3">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center mx-auto text-xl sm:text-2xl mb-3">
                 <i class="fas fa-wallet"></i>
             </div>
             <h3 class="text-center text-lg sm:text-xl font-bold text-slate-900">Set Shopping Budget</h3>
             <p class="text-center text-xs text-slate-500 mt-1 mb-4 sm:mb-5">
-                Track your spending in real time. We'll automatically alert you when you reach <span class="font-bold text-blue-600">50%</span> and <span class="font-bold text-amber-600">90%</span> of your target.
+                Track your spending in real time. We'll automatically alert you when you reach <span class="font-bold text-slate-700">50%</span> and <span class="font-bold text-amber-600">90%</span> of your target.
             </p>
 
             <!-- Quick Budget Presets -->
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Select a Budget:</label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-                <button type="button" onclick="selectPresetBudget(500)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-400 text-slate-700 transition">₹500</button>
-                <button type="button" onclick="selectPresetBudget(1000)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-400 text-slate-700 transition">₹1,000</button>
-                <button type="button" onclick="selectPresetBudget(1500)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-400 text-slate-700 transition">₹1,500</button>
-                <button type="button" onclick="selectPresetBudget(2000)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-400 text-slate-700 transition">₹2,000</button>
+                <button type="button" onclick="selectPresetBudget(500)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">₹500</button>
+                <button type="button" onclick="selectPresetBudget(1000)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">₹1,000</button>
+                <button type="button" onclick="selectPresetBudget(1500)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">₹1,500</button>
+                <button type="button" onclick="selectPresetBudget(2000)" class="preset-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">₹2,000</button>
             </div>
 
             <!-- Custom Budget Input -->
@@ -372,9 +439,9 @@
                 <div class="relative flex-1">
                     <span class="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
                     <input id="customBudgetInput" type="number" min="50" step="50" placeholder="500" value="500"
-                           class="w-full pl-8 pr-3 py-2 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                           class="w-full pl-8 pr-3 py-2 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500">
                 </div>
-                <button id="saveBudgetModalBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3.5 sm:px-4 py-2 rounded-xl text-xs transition shrink-0">
+                <button id="saveBudgetModalBtn" type="button" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3.5 sm:px-4 py-2 rounded-xl text-xs transition shrink-0">
                     Set Budget
                 </button>
             </div>
@@ -386,26 +453,26 @@
     </dialog>
 
     <!-- Receipt / Success Modal -->
-    <dialog id="receiptModal" class="rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/60 max-w-md w-[calc(100vw-2rem)] sm:w-full mx-auto my-auto">
+    <dialog id="receiptModal" class="rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/60 max-w-md w-[calc(100vw-2rem)] sm:w-full mx-auto my-auto border-0">
         <div class="bg-white p-5 sm:p-6 rounded-2xl">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xl sm:text-2xl mb-3">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center mx-auto text-xl sm:text-2xl mb-3">
                 <i class="fas fa-check"></i>
             </div>
             <h3 class="text-center text-lg sm:text-xl font-bold text-slate-900">Payment Successful!</h3>
             <p class="text-center text-xs text-slate-500 mt-1">Cashier-less self-billing completed</p>
 
-            <div class="my-4 sm:my-5 p-3.5 sm:p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
+            <div class="my-4 sm:my-5 p-3.5 sm:p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-xs space-y-2">
                 <div class="flex justify-between text-slate-500">
                     <span>Receipt No:</span>
                     <span id="receiptNumber" class="font-mono font-bold text-slate-800">#REC-000000</span>
                 </div>
                 <div class="flex justify-between text-slate-500">
-                    <span>Date & Time:</span>
+                    <span>Date &amp; Time:</span>
                     <span id="receiptDate" class="text-slate-800">--</span>
                 </div>
                 <div class="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900 text-sm">
                     <span>Total Paid:</span>
-                    <span id="receiptAmount" class="text-emerald-600">₹0.00</span>
+                    <span id="receiptAmount" class="text-emerald-700">₹0.00</span>
                 </div>
             </div>
 
@@ -414,8 +481,8 @@
                 Thank you for shopping!
             </p>
 
-            <button id="closeReceiptBtn" class="w-full bg-slate-900 hover:bg-black text-white font-semibold py-3 rounded-xl transition text-sm">
-                Done & Start New Cart
+            <button id="closeReceiptBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3 rounded-xl transition text-sm">
+                Done &amp; Start New Cart
             </button>
         </div>
     </dialog>
@@ -423,7 +490,7 @@
     <!-- Customer Auth Modal (Enforced Before Shopping) -->
     <dialog id="userLoginModal" class="rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/80 max-w-sm w-[calc(100vw-2rem)] sm:w-full mx-auto my-auto border-0">
         <form id="userLoginForm" class="bg-white p-6 rounded-2xl">
-            <div class="w-14 h-14 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-2xl mb-3 shadow-inner">
+            <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center mx-auto text-2xl mb-3 shadow-inner">
                 <i class="fas fa-user-lock"></i>
             </div>
             <h3 class="text-center text-xl font-extrabold text-slate-900">Shopper Authentication</h3>
@@ -432,16 +499,16 @@
             </p>
 
             <!-- Quick Demo Accounts Pills -->
-            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-4 text-xs">
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 mb-4 text-xs">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 text-center">Tap to Quick-Fill Account:</div>
                 <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" onclick="quickFillAccount('USER-101', '101')" class="py-1 px-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-lg text-slate-700 font-bold text-center transition">
+                    <button type="button" onclick="quickFillAccount('USER-101', '101')" class="py-1.5 px-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold text-center transition">
                         USER-101<br><span class="text-[10px] text-slate-400 font-normal">PIN: 101</span>
                     </button>
-                    <button type="button" onclick="quickFillAccount('USER-102', '102')" class="py-1 px-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-lg text-slate-700 font-bold text-center transition">
+                    <button type="button" onclick="quickFillAccount('USER-102', '102')" class="py-1.5 px-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold text-center transition">
                         USER-102<br><span class="text-[10px] text-slate-400 font-normal">PIN: 102</span>
                     </button>
-                    <button type="button" onclick="quickFillAccount('USER-103', '103')" class="py-1 px-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 rounded-lg text-slate-700 font-bold text-center transition">
+                    <button type="button" onclick="quickFillAccount('USER-103', '103')" class="py-1.5 px-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold text-center transition">
                         USER-103<br><span class="text-[10px] text-slate-400 font-normal">PIN: 103</span>
                     </button>
                 </div>
@@ -449,18 +516,18 @@
 
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Customer User ID:</label>
             <input id="userIdInput" type="text" required placeholder="e.g. USER-101"
-                   class="w-full px-3.5 py-2.5 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 mb-3 uppercase">
+                   class="w-full px-3.5 py-2.5 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 mb-3 uppercase">
 
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Passcode / PIN:</label>
             <input id="userPinInput" type="password" required placeholder="Enter PIN (e.g. 101)"
-                   class="w-full px-3.5 py-2.5 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 mb-2">
+                   class="w-full px-3.5 py-2.5 text-sm font-bold bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:border-teal-500 mb-2">
 
             <div id="loginErrorMsg" class="hidden text-xs text-rose-600 font-bold mb-3 flex items-center gap-1.5">
                 <i class="fas fa-circle-exclamation"></i>
                 <span id="loginErrorText">Invalid Customer ID or PIN.</span>
             </div>
 
-            <button type="submit" id="loginSubmitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition text-sm shadow-md flex items-center justify-center space-x-1.5">
+            <button type="submit" id="loginSubmitBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl transition text-sm shadow-xs flex items-center justify-center space-x-1.5">
                 <i class="fas fa-arrow-right-to-bracket text-xs"></i>
                 <span>Unlock &amp; Start Shopping</span>
             </button>
@@ -468,6 +535,6 @@
     </dialog>
 
     <script src="config.local.js"></script>
-    <script src="customer.js?v=18"></script>
+    <script src="customer.js?v=20"></script>
 </body>
 </html>

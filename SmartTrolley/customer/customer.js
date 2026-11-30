@@ -510,10 +510,10 @@ function updateBudgetTracker(subtotal) {
 
         // 1. Overbudget Threshold (>= 100%)
         if (subtotal >= shoppingBudget) {
-            progressBar.className = "bg-rose-600 h-2.5 rounded-full transition-all duration-500 animate-pulse";
+            progressBar.className = "bg-rose-500 h-2 rounded-full transition-all duration-500 animate-pulse";
             if (alertMsg) {
                 alertMsg.className = "text-[11px] mt-2 font-bold text-rose-600 flex items-center space-x-1";
-                alertMsg.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>🚨 Budget Exceeded by ₹${(subtotal - shoppingBudget).toFixed(2)}!</span>`;
+                alertMsg.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Budget Exceeded by ₹${(subtotal - shoppingBudget).toFixed(2)}</span>`;
             }
             if (!alertedMilestones[100]) {
                 speakText(getLocalizedText("budget_100"), currentLanguage);
@@ -522,10 +522,10 @@ function updateBudgetTracker(subtotal) {
         } 
         // 2. High Budget Warning Threshold (>= 90%)
         else if (percentage >= 90) {
-            progressBar.className = "bg-amber-500 h-2.5 rounded-full transition-all duration-500";
+            progressBar.className = "bg-amber-500 h-2 rounded-full transition-all duration-500";
             if (alertMsg) {
-                alertMsg.className = "text-[11px] mt-2 font-bold text-amber-600 flex items-center space-x-1";
-                alertMsg.innerHTML = `<i class="fas fa-circle-exclamation"></i><span>⚠️ Warning: You've reached ${percentage.toFixed(0)}% of your ₹${shoppingBudget.toFixed(0)} budget! Only ₹${(shoppingBudget - subtotal).toFixed(2)} left.</span>`;
+                alertMsg.className = "text-[11px] mt-2 font-semibold text-amber-700 flex items-center space-x-1";
+                alertMsg.innerHTML = `<i class="fas fa-circle-exclamation"></i><span>Warning: Reached ${percentage.toFixed(0)}% of your ₹${shoppingBudget.toFixed(0)} budget. ₹${(shoppingBudget - subtotal).toFixed(2)} left.</span>`;
             }
             if (!alertedMilestones[90]) {
                 speakText(getLocalizedText("budget_90"), currentLanguage);
@@ -535,10 +535,10 @@ function updateBudgetTracker(subtotal) {
         } 
         // 3. Mid-Point Budget Notice Threshold (>= 50%)
         else if (percentage >= 50) {
-            progressBar.className = "bg-blue-600 h-2.5 rounded-full transition-all duration-500";
+            progressBar.className = "bg-teal-600 h-2 rounded-full transition-all duration-500";
             if (alertMsg) {
-                alertMsg.className = "text-[11px] mt-2 font-semibold text-blue-700 flex items-center space-x-1";
-                alertMsg.innerHTML = `<i class="fas fa-info-circle"></i><span>Notice: You've reached 50% of your budget (₹${subtotal.toFixed(2)} spent).</span>`;
+                alertMsg.className = "text-[11px] mt-2 font-medium text-teal-800 flex items-center space-x-1";
+                alertMsg.innerHTML = `<i class="fas fa-info-circle text-teal-600"></i><span>Notice: You've reached 50% of your budget (₹${subtotal.toFixed(2)} spent).</span>`;
             }
             if (!alertedMilestones[50]) {
                 speakText(getLocalizedText("budget_50"), currentLanguage);
@@ -549,7 +549,7 @@ function updateBudgetTracker(subtotal) {
         } 
         // 4. Normal Threshold (< 50%)
         else {
-            progressBar.className = "bg-indigo-600 h-2.5 rounded-full transition-all duration-500";
+            progressBar.className = "bg-teal-600 h-2 rounded-full transition-all duration-500";
             if (alertMsg) {
                 alertMsg.className = "text-[11px] mt-2 font-medium text-slate-500";
                 alertMsg.textContent = `Remaining budget: ₹${(shoppingBudget - subtotal).toFixed(2)}`;
@@ -670,16 +670,16 @@ function updateLoadSensorVerification(actualWeight) {
 
     // Purely informative during normal shopping - NO alarms or buzzers while adding items!
     if (badge) {
-        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700";
+        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200/60";
         badge.textContent = "VERIFIED AT CHECKOUT";
     }
     if (bar) {
-        bar.className = "bg-blue-500 h-2 rounded-full transition-all duration-500";
+        bar.className = "bg-teal-500 h-2 rounded-full transition-all duration-500";
         bar.style.width = expectedWeight > 0 ? `${Math.min(100, Math.round((currentCartActualWeight / expectedWeight) * 100))}%` : "100%";
     }
     if (alertMsg) {
-        alertMsg.className = "text-[11px] mt-2 font-medium text-slate-500 flex items-center gap-1";
-        alertMsg.innerHTML = `<i class="fas fa-info-circle text-blue-500"></i><span>Weight checked strictly when pressing Pay & Self-Checkout</span>`;
+        alertMsg.className = "text-[11px] mt-2 font-medium text-slate-500 flex items-center gap-1.5";
+        alertMsg.innerHTML = `<i class="fas fa-info-circle text-slate-400"></i><span>Weight checked strictly when pressing Pay & Self-Checkout</span>`;
     }
 }
 
@@ -732,19 +732,19 @@ function switchCustomerTab(tab) {
 
     if (tab === "cart") {
         if (cartBtn) {
-            cartBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-blue-700 shadow-sm border border-slate-200 flex items-center space-x-1.5 transition";
+            cartBtn.className = "px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-slate-800 shadow-sm border border-slate-200/90 flex items-center space-x-2 transition";
         }
         if (catalogBtn) {
-            catalogBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent flex items-center space-x-1.5 transition";
+            catalogBtn.className = "px-3.5 py-1.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 border border-transparent flex items-center space-x-2 transition";
         }
         if (cartView) cartView.classList.remove("hidden");
         if (catalogView) catalogView.classList.add("hidden");
     } else {
         if (catalogBtn) {
-            catalogBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-amber-800 shadow-sm border border-slate-200 flex items-center space-x-1.5 transition";
+            catalogBtn.className = "px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-slate-800 shadow-sm border border-slate-200/90 flex items-center space-x-2 transition";
         }
         if (cartBtn) {
-            cartBtn.className = "px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent flex items-center space-x-1.5 transition";
+            cartBtn.className = "px-3.5 py-1.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 border border-transparent flex items-center space-x-2 transition";
         }
         if (catalogView) catalogView.classList.remove("hidden");
         if (cartView) cartView.classList.add("hidden");
@@ -902,11 +902,11 @@ function renderAisleCatalog() {
         let actionBtn = "";
 
         if (inCartVerified) {
-            statusBadge = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-check mr-1"></i>In Your Trolley</span>`;
+            statusBadge = `<span class="bg-emerald-50 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-200"><i class="fas fa-check mr-1"></i>In Your Trolley</span>`;
             actionBtn = `<span class="text-xs text-emerald-700 font-bold flex items-center justify-center py-2"><i class="fas fa-circle-check mr-1.5"></i>Confirmed in Cart</span>`;
         } else if (isLockedByMe) {
             const minsLeft = Math.max(1, Math.ceil((lock.expires_at - now) / 60000));
-            statusBadge = `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse"><i class="fas fa-hourglass-half mr-1"></i>Held by You (${minsLeft}m left)</span>`;
+            statusBadge = `<span class="bg-amber-50 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-200 animate-pulse"><i class="fas fa-hourglass-half mr-1"></i>Held by You (${minsLeft}m left)</span>`;
             actionBtn = `
                 <div class="flex items-center gap-2">
                     <button onclick="switchCustomerTab('cart')" class="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition">
@@ -918,28 +918,28 @@ function renderAisleCatalog() {
                 </div>
             `;
         } else if (isLockedByOther) {
-            statusBadge = `<span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-lock mr-1"></i>Reserved by ${lock.user_name || 'Customer'}</span>`;
+            statusBadge = `<span class="bg-rose-50 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-200"><i class="fas fa-lock mr-1"></i>Reserved by ${lock.user_name || 'Customer'}</span>`;
             actionBtn = `<button disabled class="w-full py-1.5 bg-slate-100 text-slate-400 rounded-lg text-xs font-bold cursor-not-allowed">Item Locked by Another Shopper</button>`;
         } else {
-            statusBadge = `<span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-tag mr-1"></i>Available in Aisle</span>`;
+            statusBadge = `<span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-200"><i class="fas fa-tag mr-1"></i>Available in Aisle</span>`;
             actionBtn = `
-                <button onclick="holdItemReservation('${uid}')" class="w-full py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center space-x-1.5">
-                    <i class="fas fa-ticket text-xs"></i>
+                <button onclick="holdItemReservation('${uid}')" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shadow-xs transition flex items-center justify-center space-x-1.5">
+                    <i class="fas fa-ticket text-xs text-amber-400"></i>
                     <span>Hold Item (15-Min Lock)</span>
                 </button>
             `;
         }
 
         return `
-            <div class="bg-white border ${isLockedByMe ? 'border-amber-300 ring-2 ring-amber-100' : isLockedByOther ? 'border-slate-200 opacity-60' : 'border-slate-200'} rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+            <div class="bg-white border ${isLockedByMe ? 'border-amber-300 ring-2 ring-amber-100' : isLockedByOther ? 'border-slate-200 opacity-60' : 'border-slate-200/80'} rounded-2xl p-4 flex flex-col justify-between shadow-xs">
                 <div>
                     <div class="flex items-start justify-between gap-2 mb-2">
                         <span class="text-xl">📦</span>
                         ${statusBadge}
                     </div>
                     <h4 class="font-bold text-slate-900 text-sm mb-1">${escapeHTML(p.name)}</h4>
-                    <p class="text-xs text-slate-500 mb-2 font-mono">UID: <span class="bg-slate-100 px-1 py-0.5 rounded text-[10px] text-slate-700">${uid}</span> &bull; ${p.weight_grams || 250}g</p>
-                    <div class="text-base font-extrabold text-blue-700 mb-3">₹${Number(p.price || 0).toFixed(2)}</div>
+                    <p class="text-xs text-slate-400 mb-2 font-mono">UID: <span class="bg-slate-100 px-1 py-0.5 rounded text-[10px] text-slate-600">${uid}</span> &bull; ${p.weight_grams || 250}g</p>
+                    <div class="text-base font-extrabold text-slate-900 mb-3">₹${Number(p.price || 0).toFixed(2)}</div>
                 </div>
                 <div class="pt-2 border-t border-slate-100">
                     ${actionBtn}
@@ -1034,33 +1034,33 @@ function renderCart() {
         listView.innerHTML = items.map(item => {
             const isHeld = !!item.isReserved;
             return `
-            <div class="slide-in ${isHeld ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200' : 'bg-slate-50 border-slate-200'} border rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="slide-in ${isHeld ? 'bg-amber-50/50 border-amber-200/80 ring-1 ring-amber-100' : 'bg-slate-50/70 border-slate-200/80'} border rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center space-x-3 flex-1 min-w-0">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl ${isHeld ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-600'} flex items-center justify-center text-lg sm:text-xl shrink-0">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${isHeld ? 'bg-amber-100/70 text-amber-700' : 'bg-slate-100 text-slate-700'} flex items-center justify-center text-lg sm:text-xl shrink-0">
                         ${isHeld ? '⏳' : '🏷️'}
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
                             <h4 class="font-bold text-slate-800 text-sm truncate">${escapeHTML(item.name)}</h4>
-                            ${isHeld ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-800 animate-pulse">RESERVED (TAP CARD)</span>' : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">SCANNED</span>'}
+                            ${isHeld ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">RESERVED (TAP CARD)</span>' : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">SCANNED</span>'}
                         </div>
                         <p class="text-xs text-slate-400 font-mono mt-0.5">
-                            <span class="bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded text-[11px]">${item.uid}</span>
+                            <span class="bg-slate-200/60 text-slate-600 px-1.5 py-0.5 rounded text-[11px]">${item.uid}</span>
                             &bull; ₹${item.price.toFixed(2)} each &bull; ${item.weight_grams}g
                         </p>
                     </div>
                 </div>
 
                 <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
-                    <div class="flex items-center border border-slate-200 bg-white rounded-lg shadow-sm">
+                    <div class="flex items-center border border-slate-200 bg-white rounded-lg shadow-2xs">
                         <button onclick="changeQuantity('${item.uid}', -1)" class="w-8 h-8 flex items-center justify-center hover:bg-slate-100 font-bold text-slate-600 rounded-l-lg transition">-</button>
-                        <span class="w-8 text-center text-sm font-bold">${item.quantity}</span>
+                        <span class="w-8 text-center text-sm font-bold text-slate-800">${item.quantity}</span>
                         <button onclick="changeQuantity('${item.uid}', 1)" class="w-8 h-8 flex items-center justify-center hover:bg-slate-100 font-bold text-slate-600 rounded-r-lg transition">+</button>
                     </div>
 
                     <div class="text-right sm:w-24">
                         <div class="font-extrabold text-slate-900 text-base">₹${(item.price * item.quantity).toFixed(2)}</div>
-                        <button onclick="${isHeld ? `releaseItemReservation('${item.uid}')` : `removeItem('${item.uid}')`}" class="text-[11px] text-rose-500 hover:text-rose-700 hover:underline">${isHeld ? 'Cancel Hold' : 'Remove'}</button>
+                        <button onclick="${isHeld ? `releaseItemReservation('${item.uid}')` : `removeItem('${item.uid}')`}" class="text-[11px] text-slate-400 hover:text-rose-600 hover:underline transition">${isHeld ? 'Cancel Hold' : 'Remove'}</button>
                     </div>
                 </div>
             </div>
@@ -1111,11 +1111,11 @@ async function processCheckout() {
         const badge = $("weightStatusBadge");
         const alertMsg = $("weightAlertMsg");
         if (badge) {
-            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 animate-pulse";
+            badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 animate-pulse";
             badge.textContent = `MISMATCH (-${delta}g)`;
         }
         if (alertMsg) {
-            alertMsg.className = "text-[11px] mt-2 font-bold text-rose-600 flex items-center gap-1";
+            alertMsg.className = "text-[11px] mt-2 font-bold text-rose-600 flex items-center gap-1.5";
             alertMsg.innerHTML = `<i class="fas fa-triangle-exclamation"></i><span>Mismatch detected at checkout! Cart: ${actualWeight}g / Expected: ${expectedWeight}g</span>`;
         }
 
@@ -1138,11 +1138,11 @@ async function processCheckout() {
     const badge = $("weightStatusBadge");
     const alertMsg = $("weightAlertMsg");
     if (badge) {
-        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+        badge.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
         badge.textContent = "VERIFIED MATCH";
     }
     if (alertMsg) {
-        alertMsg.className = "text-[11px] mt-2 font-medium text-emerald-600 flex items-center gap-1";
+        alertMsg.className = "text-[11px] mt-2 font-medium text-emerald-700 flex items-center gap-1.5";
         alertMsg.innerHTML = `<i class="fas fa-shield-check"></i><span>Weight verified! Processing checkout...</span>`;
     }
 
@@ -1263,7 +1263,7 @@ async function askGeminiAssistant(userQuestion) {
     const userDiv = document.createElement("div");
     userDiv.className = "flex items-start justify-end space-x-2";
     userDiv.innerHTML = `
-        <div class="bg-blue-600 text-white p-2.5 rounded-2xl rounded-tr-none shadow-sm max-w-[80%] leading-relaxed">
+        <div class="bg-slate-900 text-white p-2.5 rounded-2xl rounded-tr-none shadow-xs max-w-[80%] leading-relaxed">
             ${escapeHTML(userQuestion)}
         </div>
     `;
@@ -1275,8 +1275,8 @@ async function askGeminiAssistant(userQuestion) {
     botDiv.className = "flex items-start space-x-2";
     const placeholderId = "aiLoading_" + Date.now();
     botDiv.innerHTML = `
-        <div class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 text-xs">🤖</div>
-        <div id="${placeholderId}" class="bg-white p-2.5 rounded-2xl rounded-tl-none border border-slate-200 text-slate-500 shadow-sm leading-relaxed text-xs">
+        <div class="w-6 h-6 rounded-full bg-slate-800 text-emerald-400 flex items-center justify-center shrink-0 text-[10px]">🤖</div>
+        <div id="${placeholderId}" class="bg-white p-2.5 rounded-2xl rounded-tl-none border border-slate-200 text-slate-500 shadow-xs leading-relaxed text-xs">
             <i class="fas fa-spinner fa-spin mr-1"></i> Aura is thinking...
         </div>
     `;
@@ -2085,7 +2085,7 @@ Format your response as strict JSON with two keys:
                     textEl.textContent = json.text;
                     if (json.quickItem && chipsEl) {
                         chipsEl.innerHTML = `
-                            <button onclick="askQuickPrompt('Where is ${escapeHTML(json.quickItem)}?')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-full font-semibold transition">
+                            <button onclick="askQuickPrompt('Where is ${escapeHTML(json.quickItem)}?')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-full font-semibold transition">
                                 📍 Where is ${escapeHTML(json.quickItem)}?
                             </button>
                         `;
