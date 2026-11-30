@@ -949,6 +949,15 @@ function renderAisleCatalog() {
     }).join("");
 }
 
+// Valid Customer Credentials Database
+const VALID_CUSTOMER_ACCOUNTS = {
+    "USER-101": { pin: "101", name: "Rahul Sharma", role: "customer" },
+    "USER-102": { pin: "102", name: "Priya Patel", role: "customer" },
+    "USER-103": { pin: "103", name: "Amit Kumar", role: "customer" },
+    "DEMO":     { pin: "1234", name: "Demo Shopper", role: "customer" }
+};
+window.VALID_CUSTOMER_ACCOUNTS = VALID_CUSTOMER_ACCOUNTS;
+
 let isAuthenticatedUser = false;
 
 function updateUserDisplay() {
