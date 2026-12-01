@@ -257,12 +257,18 @@ async function syncActiveSessionToFirebase() {
 }
 
 // Listen to ESP32 Load Cell weight and security alerts from Firebase
+let isPollingSession = false;
 async function pollActiveSessionFeedback() {
-    if (!idToken) return;
+    if (!idToken || isPollingSession) return;
+    isPollingSession = true;
     try {
         const res = await fetch(`${CONFIG.dbUrl}/active_sessions/TRL-01.json?auth=${idToken}`);
+        if (res.status === 401) {
+            await authenticate();
+            return;
+        }
         const session = await res.json();
-        if (!session) return;
+        if (!session || session.error) return;
 
         // Verify session matches current user
         if (session.user_id && session.user_id !== currentUserId) {
@@ -293,7 +299,10 @@ async function pollActiveSessionFeedback() {
         } else {
             lastSecurityAlertState = false;
         }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+        isPollingSession = false;
+    }
 }
 
 // -------------------------------------------------------------------------
@@ -683,7 +692,7 @@ function updateLoadSensorVerification(actualWeight) {
         badge.textContent = "VERIFIED AT CHECKOUT";
     }
     if (bar) {
-        bar.className = "bg-teal-500 h-2 rounded-full transition-all duration-500";
+        bar.className = "bg-teal-500 h-2 rounded-full transition-all duration-200";
         bar.style.width = expectedWeight > 0 ? `${Math.min(100, Math.round((currentCartActualWeight / expectedWeight) * 100))}%` : "100%";
     }
     if (alertMsg) {
@@ -2306,9 +2315,9 @@ async function init() {
         syncActiveSessionToFirebase();
 
         setInterval(loadProducts, 15000);
-        setInterval(pollScanHistory, 800);
+        setInterval(pollScanHistory, 600);
         setInterval(pollItemLocks, 1200);
-        setInterval(pollActiveSessionFeedback, 1000);
+        setInterval(pollActiveSessionFeedback, 400);
         setInterval(authenticate, 45 * 60 * 1000); // Keep Firebase auth token fresh
     }
 }

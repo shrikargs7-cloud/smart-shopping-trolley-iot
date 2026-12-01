@@ -100,6 +100,11 @@ bool isSessionPaid = false;
 String currentSessionUser = "USER-101";
 float expectedCartWeight = 0.0;
 float actualCartWeight = 0.0;
+float lastPublishedWeight = -999.0;
+long lastRawAdc = 0;
+float lastSignedGrams = 0.0;
+bool hxEverReady = false;
+unsigned long lastRfidRetry = 0;
 bool securityAlarmActive = false;
 
 // "One ID scan only once" session tracking
@@ -466,43 +471,59 @@ void pollSessionStatus() {
 // ==================================================
 
 void updateAndPublishWeight() {
-  // Read load cell, print live results to Serial Monitor, and publish to Firebase every 1.5 seconds
-  // (Kept inside the timer so scale.get_units() doesn't block RFID scanning in loop())
-  if (millis() - lastWeightPublish > 1500) {
-    lastWeightPublish = millis();
+  // 1. Non-blocking single-sample HX711 read whenever hardware has a fresh reading ready (~10Hz / 100ms)
+  // Because scale.is_ready() is already true, scale.read() finishes in <0.1ms without blocking RFID or Wi-Fi!
+  if (scale.is_ready()) {
+    hxEverReady = true;
+    lastRawAdc = scale.read();
+    float scaleFactor = scale.get_scale();
+    if (scaleFactor == 0.0f) scaleFactor = 420.0f;
+    lastSignedGrams = (float)(lastRawAdc - scale.get_offset()) / scaleFactor;
 
-    bool hxReady = scale.is_ready();
-    long rawAdc = 0;
-    float signedGrams = 0.0;
+    // fabs() works regardless of load cell mounting direction or A+/A- polarity; 3g deadband keeps empty at 0.0g
+    float absGrams = fabs(lastSignedGrams);
+    float instantWeight = (absGrams < 3.0f) ? 0.0f : absGrams;
 
-    if (hxReady) {
-      rawAdc = scale.read();
-      signedGrams = scale.get_units(3);
-      // Use fabs() so load cell works even if mounted upside-down or A+/A- swapped!
-      // Apply 3g noise deadband at zero so empty cart stays cleanly at 0.0g.
-      float absGrams = fabs(signedGrams);
-      actualCartWeight = (absGrams < 3.0) ? 0.0 : absGrams;
+    // Snap immediately on large jumps (>20g), smooth tiny fluctuations otherwise
+    if (fabs(instantWeight - actualCartWeight) > 20.0f) {
+      actualCartWeight = instantWeight;
+    } else {
+      actualCartWeight = (instantWeight * 0.7f) + (actualCartWeight * 0.3f);
+      if (actualCartWeight < 3.0f) actualCartWeight = 0.0f;
     }
+  }
 
-    // Re-check RC522 version if it wasn't detected at boot (allows fixing loose wire live)
-    if (rfidVersion == 0x00 || rfidVersion == 0xFF) {
-      rfid.PCD_Init();
-      rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
-      if (rfidVersion != 0x00 && rfidVersion != 0xFF) {
-        rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);
-        rfid.PCD_AntennaOn();
-        Serial.printf("RFID RC522 connected! Version: 0x%02X\n", rfidVersion);
-        showLCD("RFID Connected!", "Scan Your Card");
-        beepSuccess();
-      }
+  unsigned long now = millis();
+
+  // 2. Re-check RC522 every 2.5s only if not detected yet (allows fixing loose wire live)
+  if ((rfidVersion == 0x00 || rfidVersion == 0xFF) && (now - lastRfidRetry > 2500)) {
+    lastRfidRetry = now;
+    rfid.PCD_Init();
+    rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+    if (rfidVersion != 0x00 && rfidVersion != 0xFF) {
+      rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);
+      rfid.PCD_AntennaOn();
+      Serial.printf("RFID RC522 connected! Version: 0x%02X\n", rfidVersion);
+      showLCD("RFID Connected!", "Scan Your Card");
+      beepSuccess();
     }
+  }
+
+  // 3. Instant event-driven publish when weight changes by >= 3g (min 300ms throttle),
+  //    plus a steady 2.0s heartbeat when idle
+  bool weightChanged = fabs(actualCartWeight - lastPublishedWeight) >= 3.0f;
+  bool shouldPublish = (weightChanged && (now - lastWeightPublish >= 300)) || (now - lastWeightPublish >= 2000);
+
+  if (shouldPublish) {
+    lastWeightPublish = now;
+    lastPublishedWeight = actualCartWeight;
 
     Serial.printf(
       "[LIVE] Weight: %.1fg (signed: %.1fg | HX711: %s | Raw: %ld) | Expected: %.1fg | RFID: %s (0x%02X) | FB: %s\n",
       actualCartWeight,
-      signedGrams,
-      hxReady ? "READY" : "NOT_READY",
-      rawAdc,
+      lastSignedGrams,
+      hxEverReady ? "READY" : "NOT_READY",
+      lastRawAdc,
       expectedCartWeight,
       (rfidVersion == 0x00 || rfidVersion == 0xFF) ? "NOT DETECTED" : "OK",
       rfidVersion,
