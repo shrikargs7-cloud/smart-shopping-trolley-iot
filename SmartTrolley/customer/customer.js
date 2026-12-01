@@ -234,6 +234,8 @@ async function syncActiveSessionToFirebase() {
     if (!idToken) return;
     try {
         const expectedWeight = getExpectedCartWeight();
+        const scannedUids = Object.values(cart).filter(item => !item.isReserved).map(item => item.uid);
+        const reservedUids = Object.values(cart).filter(item => item.isReserved).map(item => item.uid);
         await fetch(`${CONFIG.dbUrl}/active_sessions/TRL-01.json?auth=${idToken}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -242,7 +244,9 @@ async function syncActiveSessionToFirebase() {
                 status: sessionPaid ? "PAID" : "ACTIVE",
                 paid: sessionPaid,
                 items_count: Object.keys(cart).length,
-                scanned_uids: Object.keys(cart),
+                scanned_count: scannedUids.length,
+                scanned_uids: scannedUids,
+                reserved_uids: reservedUids,
                 expected_weight_grams: expectedWeight,
                 last_updated: Date.now()
             })
@@ -300,46 +304,51 @@ async function pollScanHistory() {
 
     try {
         const res = await fetch(`${CONFIG.dbUrl}/scan_history.json?auth=${idToken}`);
+        if (res.status === 401) {
+            console.warn("Firebase token expired during scan poll. Re-authenticating...");
+            await authenticate();
+            return;
+        }
         const data = await res.json();
 
-        if (!data || typeof data !== "object") return;
+        if (!data || typeof data !== "object" || data.error) return;
 
         // Check format:
-        // Format A: Direct single object (when ESP32 writes: Database.set to "/scan_history/")
-        // e.g. { uid: "43CE7728", name: "Milk", price: 30, ... }
+        // Format A: Direct single object (when ESP32 writes: Database.set to "/scan_history")
+        // e.g. { uid: "43CE7728", name: "Wheat Bread", price: 35, timestamp: 153385, event: "SCAN" }
+        // Format B: Collection of pushed scans (e.g. { "-P4l...": { uid: "43CE7728", event: "SCAN", ... } })
         let currentScan = null;
         let scanId = "";
 
         if (data.uid) {
             currentScan = data;
-            // Use JSON representation as the fingerprint
-            scanId = `${data.uid}_${data.name || ''}_${data.price || ''}`;
+            // Include timestamp so re-tapping the same RFID card after refresh/clear is ALWAYS detected!
+            scanId = `${data.uid}_${data.timestamp ?? ''}_${data.name || ''}_${data.price || ''}`;
         } else {
-            // Format B: Collection of pushed scans
-            // e.g. { "-P4l...": { uid: "43CE7728", ... } }
-            const entries = Object.entries(data);
+            // Find the most recent SCAN event (ignore CHECKOUT_PAID log entries)
+            const entries = Object.entries(data).filter(
+                ([, val]) => val && typeof val === "object" && val.uid && val.event !== "CHECKOUT_PAID"
+            );
             if (entries.length > 0) {
                 const [key, scanObj] = entries[entries.length - 1];
                 currentScan = scanObj;
-                scanId = key;
+                scanId = `${key}_${scanObj.uid}_${scanObj.timestamp ?? ''}`;
             }
         }
 
         if (!currentScan || !currentScan.uid) return;
 
-        // Check if scan belongs to this user session (if user_id tagged)
-        if (currentScan.user_id && currentScan.user_id !== currentUserId) {
-            return; // Ignore scan belonging to another user
-        }
+        // Ignore checkout log events if somehow placed at root
+        if (currentScan.event === "CHECKOUT_PAID") return;
 
-        // First poll: Just memorize current state so we don't scan on page load
+        // First poll: Just memorize current state so we don't scan stale data on page load
         if (lastSeenScan === null) {
             lastSeenScan = scanId;
             console.log("Anchor scan initialized:", scanId);
             return;
         }
 
-        // If the scan has changed
+        // If a new RFID scan arrived from ESP32
         if (scanId !== lastSeenScan) {
             lastSeenScan = scanId;
             console.log("⚡ NEW SCAN DETECTED FROM ESP32:", currentScan);
@@ -2164,7 +2173,16 @@ function setupEventListeners() {
         });
     }
     if (payBtn) payBtn.addEventListener("click", processCheckout);
-    if (closeBtn) closeBtn.addEventListener("click", () => $("receiptModal")?.close());
+    if (closeBtn) {
+        closeBtn.addEventListener("click", () => {
+            $("receiptModal")?.close();
+            // Unlock session so shopper can immediately start scanning a new cart!
+            sessionPaid = false;
+            cart = {};
+            renderCart();
+            syncActiveSessionToFirebase();
+        });
+    }
     
     // Budget Modal Listeners
     if (setBudgetBtn) setBudgetBtn.addEventListener("click", openBudgetModal);
@@ -2291,6 +2309,7 @@ async function init() {
         setInterval(pollScanHistory, 800);
         setInterval(pollItemLocks, 1200);
         setInterval(pollActiveSessionFeedback, 1000);
+        setInterval(authenticate, 45 * 60 * 1000); // Keep Firebase auth token fresh
     }
 }
 

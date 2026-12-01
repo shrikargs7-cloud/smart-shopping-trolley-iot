@@ -86,11 +86,13 @@ String pendingUID = "";
 String lastUID = "";
 
 unsigned long lastScanTime = 0;
+unsigned long lookupStartTime = 0;
 unsigned long lastReconnectAttempt = 0;
 unsigned long lastSessionPoll = 0;
 unsigned long lastWeightPublish = 0;
 
 const unsigned long SCAN_COOLDOWN_MS = 1800;
+const unsigned long LOOKUP_TIMEOUT_MS = 6000;
 
 // Per-User & Session Lockout State
 bool isSessionPaid = false;
@@ -332,7 +334,7 @@ void productLookupCallback(AsyncResult &result) {
 
   Database.set<object_t>(
     aClient,
-    "/scan_history/",
+    "/scan_history",
     object_t(historyJson),
     [](AsyncResult &r) {
       if (r.isResult()) {
@@ -415,7 +417,31 @@ void sessionStatusCallback(AsyncResult &result) {
         beepSuccess();
       }
     } else {
+      if (isSessionPaid) {
+        // Transitioned from PAID -> ACTIVE (new cart started on webpage)
+        resetSessionState();
+        Serial.println("New cart started! Session unlocked and scan list cleared.");
+        showLCD("New Cart Ready", "Scan Your Card");
+      }
       isSessionPaid = false;
+
+      // Keep local scannedUIDs in sync with webpage cart (so clearing cart or removing an item allows re-scanning)
+      int webScannedCount = doc.containsKey("scanned_count") ? (int)(doc["scanned_count"] | 0) : (int)(doc["items_count"] | -1);
+      if (webScannedCount == 0 && scannedUIDCount > 0) {
+        scannedUIDCount = 0;
+        expectedCartWeight = 0.0;
+        Serial.println("Webpage cart cleared. Local scanned tag list reset.");
+      } else if (doc["scanned_uids"].is<JsonArray>()) {
+        JsonArray arr = doc["scanned_uids"].as<JsonArray>();
+        scannedUIDCount = 0;
+        for (JsonVariant v : arr) {
+          if (scannedUIDCount < MAX_SESSION_TAGS) {
+            String t = v.as<String>();
+            t.toUpperCase();
+            scannedUIDs[scannedUIDCount++] = t;
+          }
+        }
+      }
     }
   }
 }
@@ -481,7 +507,13 @@ String readUID() {
 
 void scanRFID() {
   if (lookupPending) {
-    return;
+    // Self-recover if a Firebase lookup ever times out so RFID scanning never deadlocks
+    if (millis() - lookupStartTime > LOOKUP_TIMEOUT_MS) {
+      Serial.println("Lookup timed out. Resetting lookupPending flag.");
+      lookupPending = false;
+    } else {
+      return;
+    }
   }
 
   // Robust card wake-up
@@ -545,6 +577,7 @@ void scanRFID() {
     beepError();
   } else {
     lookupPending = true;
+    lookupStartTime = millis();
 
     // Give immediate feedback while fetching product data
     beepSuccess();
