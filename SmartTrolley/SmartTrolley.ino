@@ -160,10 +160,8 @@ void updateStatusLEDs() {
   if (securityAlarmActive) {
     digitalWrite(LED_GREEN_PIN, LOW);
     digitalWrite(LED_RED_PIN, HIGH);
-  } else if (firebaseReady) {
-    digitalWrite(LED_GREEN_PIN, HIGH);
-    digitalWrite(LED_RED_PIN, LOW);
   } else {
+    // Keep both LEDs OFF while idle; Green flashes on scan/checkout success, Red flashes on error/alarm
     digitalWrite(LED_GREEN_PIN, LOW);
     digitalWrite(LED_RED_PIN, LOW);
   }
@@ -171,13 +169,12 @@ void updateStatusLEDs() {
 
 void beepSuccess() {
   digitalWrite(LED_RED_PIN, LOW);
-  digitalWrite(LED_GREEN_PIN, LOW);
-  delay(60);
   digitalWrite(BUZZER_PIN, HIGH);
   digitalWrite(LED_GREEN_PIN, HIGH);
-  delay(180);
+  delay(150);
   digitalWrite(BUZZER_PIN, LOW);
-  delay(120);
+  delay(350); // Keep Green LED clearly visible for 500ms total
+  digitalWrite(LED_GREEN_PIN, LOW);
   updateStatusLEDs();
 }
 
