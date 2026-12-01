@@ -466,17 +466,23 @@ void pollSessionStatus() {
 // ==================================================
 
 void updateAndPublishWeight() {
-  if (scale.is_ready()) {
-    float reading = scale.get_units(3);
-    if (reading < 0) reading = 0;
-    actualCartWeight = reading;
-  }
-
-  // Print live results to Serial Monitor & publish to Firebase every 2 seconds
-  // Note: Weight mismatch error and buzzer alarms are evaluated strictly on the webpage
-  // during checking time (at checkout) to prevent false alarms while browsing!
-  if (millis() - lastWeightPublish > 2000) {
+  // Read load cell, print live results to Serial Monitor, and publish to Firebase every 1.5 seconds
+  // (Kept inside the timer so scale.get_units() doesn't block RFID scanning in loop())
+  if (millis() - lastWeightPublish > 1500) {
     lastWeightPublish = millis();
+
+    bool hxReady = scale.is_ready();
+    long rawAdc = 0;
+    float signedGrams = 0.0;
+
+    if (hxReady) {
+      rawAdc = scale.read();
+      signedGrams = scale.get_units(3);
+      // Use fabs() so load cell works even if mounted upside-down or A+/A- swapped!
+      // Apply 3g noise deadband at zero so empty cart stays cleanly at 0.0g.
+      float absGrams = fabs(signedGrams);
+      actualCartWeight = (absGrams < 3.0) ? 0.0 : absGrams;
+    }
 
     // Re-check RC522 version if it wasn't detected at boot (allows fixing loose wire live)
     if (rfidVersion == 0x00 || rfidVersion == 0xFF) {
@@ -492,13 +498,15 @@ void updateAndPublishWeight() {
     }
 
     Serial.printf(
-      "[LIVE] Weight: %.1fg | Expected: %.1fg | Items: %d | RFID: %s (0x%02X) | Firebase: %s\n",
+      "[LIVE] Weight: %.1fg (signed: %.1fg | HX711: %s | Raw: %ld) | Expected: %.1fg | RFID: %s (0x%02X) | FB: %s\n",
       actualCartWeight,
+      signedGrams,
+      hxReady ? "READY" : "NOT_READY",
+      rawAdc,
       expectedCartWeight,
-      scannedUIDCount,
       (rfidVersion == 0x00 || rfidVersion == 0xFF) ? "NOT DETECTED" : "OK",
       rfidVersion,
-      app.ready() ? "CONNECTED" : "CONNECTING"
+      app.ready() ? "OK" : "WAIT"
     );
 
     if (app.ready() && !lookupPending) {
