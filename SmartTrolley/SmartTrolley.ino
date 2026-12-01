@@ -81,6 +81,7 @@ RealtimeDatabase Database;
 bool firebaseReady = false;
 bool lookupPending = false;
 bool cardProcessed = false;
+byte rfidVersion = 0x00;
 
 String pendingUID = "";
 String lastUID = "";
@@ -465,27 +466,50 @@ void pollSessionStatus() {
 // ==================================================
 
 void updateAndPublishWeight() {
-  if (!app.ready() || lookupPending) return;
-
   if (scale.is_ready()) {
     float reading = scale.get_units(3);
     if (reading < 0) reading = 0;
     actualCartWeight = reading;
   }
 
-  // Publish live load cell weight to Firebase every 2 seconds
+  // Print live results to Serial Monitor & publish to Firebase every 2 seconds
   // Note: Weight mismatch error and buzzer alarms are evaluated strictly on the webpage
   // during checking time (at checkout) to prevent false alarms while browsing!
   if (millis() - lastWeightPublish > 2000) {
     lastWeightPublish = millis();
 
-    Database.set<object_t>(
-      aClient,
-      "/active_sessions/TRL-01/actual_weight_grams",
-      object_t(String(actualCartWeight, 1)),
-      nullptr,
-      "weightSet"
+    // Re-check RC522 version if it wasn't detected at boot (allows fixing loose wire live)
+    if (rfidVersion == 0x00 || rfidVersion == 0xFF) {
+      rfid.PCD_Init();
+      rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+      if (rfidVersion != 0x00 && rfidVersion != 0xFF) {
+        rfid.PCD_SetAntennaGain(MFRC522::RxGain_max);
+        rfid.PCD_AntennaOn();
+        Serial.printf("RFID RC522 connected! Version: 0x%02X\n", rfidVersion);
+        showLCD("RFID Connected!", "Scan Your Card");
+        beepSuccess();
+      }
+    }
+
+    Serial.printf(
+      "[LIVE] Weight: %.1fg | Expected: %.1fg | Items: %d | RFID: %s (0x%02X) | Firebase: %s\n",
+      actualCartWeight,
+      expectedCartWeight,
+      scannedUIDCount,
+      (rfidVersion == 0x00 || rfidVersion == 0xFF) ? "NOT DETECTED" : "OK",
+      rfidVersion,
+      app.ready() ? "CONNECTED" : "CONNECTING"
     );
+
+    if (app.ready() && !lookupPending) {
+      Database.set<object_t>(
+        aClient,
+        "/active_sessions/TRL-01/actual_weight_grams",
+        object_t(String(actualCartWeight, 1)),
+        nullptr,
+        "weightSet"
+      );
+    }
   }
 }
 
@@ -673,15 +697,14 @@ void setup() {
     rfid.PCD_WriteRegister(MFRC522::TxControlReg, 0x83);
   }
 
-  byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
-  if (version == 0x00 || version == 0xFF) {
+  rfidVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+  if (rfidVersion == 0x00 || rfidVersion == 0xFF) {
     showLCD("RFID Warning", "Check Wiring");
-    Serial.println("RC522 communication warning: Version 0x00/0xFF. Check 3.3V, GND, D5, D18, D19, D23, D4.");
+    Serial.printf("RC522 communication warning: Version 0x%02X. Check 3.3V, GND, D5(SS), D18(SCK), D19(MISO), D23(MOSI), D4(RST).\n", rfidVersion);
     beepError();
     delay(1500);
   } else {
-    Serial.print("RFID version: 0x");
-    Serial.println(version, HEX);
+    Serial.printf("RFID RC522 OK! Version: 0x%02X\n", rfidVersion);
   }
 
   // Wi-Fi Connection
