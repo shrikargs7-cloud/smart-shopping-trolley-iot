@@ -15,8 +15,8 @@
 // WIFI AND FIREBASE CONFIGURATION
 // ==================================================
 
-#define WIFI_SSID       "OnePlus"
-#define WIFI_PASSWORD   "12345678"
+#define WIFI_SSID       "chaaru"
+#define WIFI_PASSWORD   "123456789"
 
 #define API_KEY         "AIzaSyBdId6Lqg-zc5o0dTzrArcgS0-6lC5VFD8"
 #define USER_EMAIL      "shrikargs7@gmail.com"
@@ -156,47 +156,71 @@ String formatPrice(double price) {
 // BUZZER & LED ALARM ALERTS
 // ==================================================
 
+void updateStatusLEDs() {
+  if (securityAlarmActive) {
+    digitalWrite(LED_GREEN_PIN, LOW);
+    digitalWrite(LED_RED_PIN, HIGH);
+  } else if (firebaseReady) {
+    digitalWrite(LED_GREEN_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, LOW);
+  } else {
+    digitalWrite(LED_GREEN_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
+  }
+}
+
 void beepSuccess() {
+  digitalWrite(LED_RED_PIN, LOW);
+  digitalWrite(LED_GREEN_PIN, LOW);
+  delay(60);
   digitalWrite(BUZZER_PIN, HIGH);
   digitalWrite(LED_GREEN_PIN, HIGH);
-  delay(120);
+  delay(180);
   digitalWrite(BUZZER_PIN, LOW);
-  digitalWrite(LED_GREEN_PIN, LOW);
+  delay(120);
+  updateStatusLEDs();
 }
 
 void beepWarning() {
+  digitalWrite(LED_GREEN_PIN, LOW);
   for (int i = 0; i < 2; i++) {
+    digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, HIGH);
+    delay(220);
+    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
+    delay(140);
+  }
+  updateStatusLEDs();
+}
+
+void beepError() {
+  digitalWrite(LED_GREEN_PIN, LOW);
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(BUZZER_PIN, HIGH);
+    digitalWrite(LED_RED_PIN, HIGH);
+    delay(160);
+    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_RED_PIN, LOW);
+    delay(140);
+  }
+  updateStatusLEDs();
+}
+
+void triggerAlarm(const String &line1, const String &line2) {
+  showLCD(line1, line2);
+  digitalWrite(LED_GREEN_PIN, LOW);
+
+  for (int i = 0; i < 5; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
     digitalWrite(LED_RED_PIN, HIGH);
     delay(180);
     digitalWrite(BUZZER_PIN, LOW);
     digitalWrite(LED_RED_PIN, LOW);
-    delay(100);
+    delay(120);
   }
-}
-
-void beepError() {
-  for (int i = 0; i < 3; i++) {
-    digitalWrite(BUZZER_PIN, HIGH);
-    digitalWrite(LED_RED_PIN, HIGH);
-    delay(100);
-    digitalWrite(BUZZER_PIN, LOW);
-    digitalWrite(LED_RED_PIN, LOW);
-    delay(100);
-  }
-}
-
-void triggerAlarm(const String &line1, const String &line2) {
-  showLCD(line1, line2);
-
-  for (int i = 0; i < 5; i++) {
-    digitalWrite(BUZZER_PIN, HIGH);
-    digitalWrite(LED_RED_PIN, HIGH);
-    delay(140);
-    digitalWrite(BUZZER_PIN, LOW);
-    digitalWrite(LED_RED_PIN, LOW);
-    delay(90);
-  }
+  // Keep Red LED lit while security alarm remains active
+  updateStatusLEDs();
 }
 
 // ==================================================
@@ -411,7 +435,7 @@ void sessionStatusCallback(AsyncResult &result) {
         }
       } else {
         securityAlarmActive = false;
-        digitalWrite(LED_RED_PIN, LOW);
+        updateStatusLEDs();
       }
     }
 
@@ -667,6 +691,18 @@ void setup() {
   digitalWrite(LED_GREEN_PIN, LOW);
   digitalWrite(LED_RED_PIN, LOW);
 
+  // Startup LED self-test so wiring & polarity can be verified immediately on boot
+  Serial.println("LED Self-Test: GREEN (D2) ON...");
+  digitalWrite(LED_GREEN_PIN, HIGH);
+  delay(600);
+  digitalWrite(LED_GREEN_PIN, LOW);
+
+  Serial.println("LED Self-Test: RED (D14) ON...");
+  digitalWrite(LED_RED_PIN, HIGH);
+  delay(600);
+  digitalWrite(LED_RED_PIN, LOW);
+  Serial.println("LED Self-Test complete.");
+
   // LCD initialization & I2C Address Auto-Detection (0x27 or 0x3F)
   Wire.begin(LCD_SDA, LCD_SCL);
   Wire.beginTransmission(0x27);
@@ -788,6 +824,7 @@ void loop() {
     firebaseReady = true;
     Serial.println("Firebase authenticated.");
     showLCD("System Ready", "Scan Your Card");
+    updateStatusLEDs();
   }
 
   scanRFID();
